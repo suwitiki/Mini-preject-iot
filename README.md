@@ -31,7 +31,7 @@ Smart Sunflower Sprout Monitoring System
 
 - Arduino UNO Q
 - Soil Moisture Sensor
-- SHT31 / DHT22
+- SHT31 
 - Light Sensor
 - Relay Module
 - Water Pump
