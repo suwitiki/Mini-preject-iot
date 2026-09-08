@@ -5,7 +5,7 @@ Smart Sunflower Sprout Monitoring System
 ## 📌 About
 
 ระบบ IoT สำหรับตรวจสอบและควบคุมการปลูกต้นอ่อนทานตะวัน
-โดยใช้ Arduino UNO Q เป็นระบบประมวลผลหลัก
+โดยใช้ Arduino UNO Q เป็นบอร์ดประมวลผลหลักในระบบ
 
 ## ✨ Features
 
