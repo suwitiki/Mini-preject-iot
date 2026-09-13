@@ -1,0 +1,67 @@
+# docker compose up -d --build  →  web http://localhost:8080  ·  phpMyAdmin http://localhost:8081
+# Override passwords and ports in .env (see .env.example).
+services:
+  web:
+    build: .
+    # Come back after Docker Desktop updates or a reboot so the board can keep posting.
+    restart: unless-stopped
+    ports:
+      # Open on the LAN so the board can POST readings to this PC.
+      - "${WEB_PORT:-8080}:3000"
+    volumes:
+      # Frontend edits show up on refresh without rebuilding. Server code changes need --build.
+      - ./index.html:/app/index.html:ro
+      - ./css:/app/css:ro
+      - ./js:/app/js:ro
+      - ./assets:/app/assets:ro
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: sunflower_iot
+      DB_USER: ${DB_USER:-sunflower_app}
+      DB_PASS: ${DB_PASS:-sunflower-dev}
+      # LIVE CAMERA: `npm run camera` runs on Windows (Docker can't see USB webcams).
+      CAMERA_URL: http://host.docker.internal:${CAMERA_PORT:-8090}/stream
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-root-dev}
+      MYSQL_DATABASE: sunflower_iot
+      MYSQL_USER: ${DB_USER:-sunflower_app}
+      MYSQL_PASSWORD: ${DB_PASS:-sunflower-dev}
+    ports:
+      # 3307 avoids clashing with XAMPP's MySQL on 3306; localhost only.
+      - "127.0.0.1:${DB_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # Runs only when the mysql-data volume is empty (first start).
+      - ./server/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PMA_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+    depends_on:
+      - db
+
+volumes:
+  mysql-data:

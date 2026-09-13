@@ -1,0 +1,283 @@
+.about-mode {
+  background: #fff;
+  color: #1d1d1f;
+}
+.about-mode .topbar {
+  background: #f5f5f7;
+  border-bottom: 1px solid #d4d4d7;
+}
+.about-mode .brand {
+  color: var(--primary);
+}
+.about-mode .main-nav a {
+  color: #1d1d1f;
+}
+.about-mode .main-nav a.active {
+  border-color: #1d1d1f;
+}
+.about-mode .connection-status {
+  background: none;
+  color: var(--primary);
+}
+.about-page {
+  min-height: calc(100vh - 84px);
+  display: flex;
+  flex-direction: column;
+}
+.about-intro {
+  text-align: center;
+  padding: 34px 20px 0;
+}
+.about-intro h1,
+.about-team h2 {
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+}
+.about-intro p {
+  color: #777;
+  font-size: 16px;
+  margin: 16px 0 0;
+}
+.about-project {
+  width: calc(100% - 48px);
+  max-width: 720px;
+  margin: 44px auto 0;
+  text-align: center;
+}
+.about-card {
+  padding: 28px 32px;
+  background: #fff;
+  border: 1px solid #e5e5e8;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #0003;
+}
+.about-card .about-desc:last-child {
+  margin-bottom: 0;
+}
+.about-project h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1d1d1f;
+  margin: 0 0 12px;
+}
+.about-desc {
+  max-width: 640px;
+  margin: 0 auto 12px;
+  color: #666;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.85;
+  text-wrap: balance;
+}
+.about-desc span {
+  white-space: nowrap;
+}
+.about-features {
+  list-style: none;
+  padding: 0;
+  margin: 32px 0 44px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.about-features li {
+  background: #f5f5f7;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px #0003;
+  padding: 18px 12px;
+  font-size: 14px;
+}
+.about-flow {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 40px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+.about-flow li {
+  background: #1d1d1f;
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.about-flow li.current {
+  background: #1d1d1f;
+}
+.about-meta {
+  border-top: 1px solid #e5e5e8;
+  padding-top: 20px;
+  margin: 0;
+  color: #777;
+  font-size: 12px;
+}
+.about-team {
+  width: calc(100% - 48px);
+  max-width: 1196px;
+  margin: 64px auto 40px;
+}
+.about-team h2 {
+  text-align: center;
+  margin-bottom: 58px;
+}
+.member-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+}
+.member-card {
+  position: relative;
+  min-width: 0;
+  min-height: 419px;
+  border-radius: 6px;
+  background: #f5f5f7;
+  box-shadow: 0 2px 6px #0003;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  text-align: center;
+  padding-bottom: 12px;
+}
+.member-cover {
+  height: 100px;
+  width: 100%;
+  flex: none;
+}
+.member-1 .member-cover {
+  background: linear-gradient(180deg, #f00, #900 62%);
+}
+.member-2 .member-cover {
+  background: linear-gradient(
+    201deg,
+    #0015ff 8%,
+    #4f0fb0 33%,
+    #8e0971 62%,
+    red
+  );
+}
+.member-3 .member-cover {
+  background: linear-gradient(
+    127deg,
+    #000 40%,
+    #0015ff 40%,
+    #0015ff 71%,
+    #000 71%
+  );
+}
+.member-4 .member-cover {
+  background: linear-gradient(90deg, red 50%, #900 50%);
+}
+.member-5 .member-cover {
+  background: linear-gradient(180deg, #00eaff, #a64e51);
+}
+.member-photo {
+  width: 113px;
+  height: 113px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-top: -57px;
+  z-index: 1;
+  flex: none;
+}
+.member-2 .member-photo {
+  object-position: top;
+}
+.member-card h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 12px 8px 0;
+  line-height: 1.5;
+}
+.member-details {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #757575;
+  margin: auto 6px 14px;
+  padding-top: 55px;
+}
+.member-follow {
+  width: 72%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 5px;
+  background: #0015ff;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.member-follow:hover {
+  background: #0011cc;
+}
+.member-follow:focus-visible {
+  outline: 2px solid #1d1d1f;
+  outline-offset: 3px;
+}
+.about-footer {
+  text-align: center;
+  margin-top: auto;
+  background: #f5f5f7;
+  border-top: 1px solid #ddd;
+  padding: 22px;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 1000px) {
+  .about-team {
+    margin-top: 56px;
+  }
+  .about-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .member-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .about-page {
+    min-height: calc(100vh - 64px);
+  }
+  .about-intro h1,
+  .about-team h2 {
+    font-size: 21px;
+  }
+  .about-intro p {
+    font-size: 12px;
+  }
+  .about-project {
+    width: calc(100% - 32px);
+  }
+  .about-card {
+    padding: 20px 16px;
+  }
+  .about-desc {
+    font-size: 13px;
+  }
+  .about-team {
+    margin-top: 48px;
+    width: calc(100% - 32px);
+  }
+  .member-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .member-card h3 {
+    font-size: 15px;
+  }
+  .member-details {
+    font-size: 10px;
+  }
+  .about-team h2 {
+    margin-bottom: 32px;
+  }
+}
+@media (max-width: 360px) {
+  .member-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SUNFLOWER IOT</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/figma-panels.css" />
+    <link rel="stylesheet" href="css/analytics.css" />
+    <link rel="stylesheet" href="css/devices.css" />
+    <link rel="stylesheet" href="css/about.css" />
+  </head>
+  <body class="auth-mode">
+    <section class="connect-screen" id="connectScreen">
+      <header class="auth-topbar">
+        <a class="brand" href="#"
+          ><span class="brand-mark" aria-hidden="true">🌱</span
+          ><span>SUNFLOWER IOT</span></a
+        >
+        <span class="offline-pill"
+          ><i></i> OFFLINE <b id="authClock">--:--:--</b></span
+        >
+      </header>
+      <main class="connect-wrap">
+        <form class="connect-card" id="connectForm">
+          <span class="connect-logo brand-mark" aria-hidden="true">🌱</span>
+          <h1>SUNFLOWER IOT</h1>
+          <p>Connect your device</p>
+          <label for="network">Wi-Fi Network</label>
+          <select id="network" size="4" required>
+            <option value="">เลือกเครือข่าย Wi-Fi</option>
+            <option>Sunflower-Home</option>
+            <option>Garden-5G</option>
+            <option>IoT-Lab</option>
+          </select>
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            placeholder="กรอกรหัสผ่าน Wi-Fi"
+            required
+            minlength="4"
+          />
+          <p class="form-error" id="formError"></p>
+          <button class="connect-button" type="submit">CONNECT</button>
+        </form>
+      </main>
+    </section>
+
+    <section class="dashboard-shell" id="dashboardShell" hidden>
+      <header class="topbar">
+        <a class="brand" href="#dashboard"
+          ><span class="brand-mark" aria-hidden="true">🌱</span
+          ><span>SUNFLOWER IOT</span></a
+        >
+        <button
+          class="menu-toggle"
+          id="menuToggle"
+          aria-label="เปิดเมนู"
+          aria-expanded="false"
+        >
+          ☰
+        </button>
+        <nav class="main-nav" id="mainNav">
+          <a class="active" href="#dashboard" aria-label="Dashboard">Home</a
+          ><a href="#analytics" aria-label="Analytics">Analytics</a
+          ><a href="#devices" aria-label="Devices">Devices</a
+          ><a href="#about" aria-label="About">About</a>
+        </nav>
+        <span class="connection-status"
+          >ONLINE <time id="lastUpdated"></time
+        ></span>
+      </header>
+      <main class="dashboard" id="dashboard">
+        <!-- Dashboard / แถวบน: ภาพตัวอย่างกล้องและสถานะจาก deviceState -->
+        <section class="two-column camera-row">
+          <article class="panel">
+            <h2 class="panel-title">
+              <img src="assets/camera.svg" alt="" />LIVE CAMERA
+            </h2>
+            <div class="camera-body">
+              <img
+                id="cameraPreview"
+                src="assets/camera-preview.png"
+                alt="ภาพตัวอย่างการเจริญเติบโตของต้นไม้"
+              />
+              <p id="cameraOff" hidden>Camera is OFF</p>
+            </div>
+          </article>
+          <article class="panel">
+            <h2 class="panel-title">
+              <img src="assets/status.svg" alt="" />STATUS
+            </h2>
+            <div class="status-body">
+              <p>Connecting to Wi-Fi…<br />Wi-Fi connected successfully.</p>
+              <p>
+                Plant condition is good<br />Growth: Good<br />Water: Normal<br />Light:
+                Good<br /><span id="statusDevices"></span>
+              </p>
+            </div>
+          </article>
+        </section>
+        <section class="two-column">
+          <article class="panel plant-panel">
+            <div
+              class="plant-tabs"
+              role="tablist"
+              aria-label="Plant monitoring"
+            >
+              <button
+                type="button"
+                id="plantTab"
+                role="tab"
+                aria-selected="true"
+                aria-controls="plantStatusPanel"
+              >
+                Plant Status
+              </button>
+              <button
+                type="button"
+                id="sensorsTab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="sensorsPanel"
+                tabindex="-1"
+              >
+                Environmental Sensors
+              </button>
+            </div>
+            <div
+              id="plantStatusPanel"
+              class="plant-emojis"
+              role="tabpanel"
+              aria-labelledby="plantTab"
+            >
+              <span
+                class="plant-emoji muted-emoji"
+                role="img"
+                aria-label="บาดเจ็บ"
+                >🤕</span
+              >
+              <span
+                class="plant-emoji muted-emoji"
+                role="img"
+                aria-label="สุขภาพดี"
+                >😊</span
+              >
+              <span class="plant-emoji" role="img" aria-label="สดชื่น">😘</span>
+            </div>
+            <div
+              id="sensorsPanel"
+              class="sensor-readings"
+              role="tabpanel"
+              aria-labelledby="sensorsTab"
+              hidden
+            >
+              <div>
+                <span class="sensor-emoji" aria-hidden="true">🌡️</span
+                ><strong id="sensorTemp">31.8°C</strong><span>Temp</span>
+              </div>
+              <div>
+                <span class="sensor-emoji" aria-hidden="true">💧</span
+                ><strong id="sensorHumidity">76%</strong><span>Humidity</span>
+              </div>
+              <div>
+                <span class="sensor-emoji" aria-hidden="true">🌱</span
+                ><strong id="sensorSoil">68%</strong><span>Soil Moisture</span>
+              </div>
+              <div>
+                <span class="sensor-emoji" aria-hidden="true">🌞</span
+                ><strong id="sensorLight">10%</strong><span>Sunshine</span>
+              </div>
+            </div>
+          </article>
+          <article class="panel figma-devices" id="dashboardDevices">
+            <div class="device-heading">
+              <img src="assets/toggles.svg" alt="" />
+              <h3>DEVICE STATUS</h3>
+            </div>
+            <div class="device-grid">
+              <button
+                type="button"
+                class="device-row"
+                data-device="growLight"
+                aria-pressed="true"
+              >
+                <span
+                  ><img
+                    class="device-icon"
+                    src="assets/lightning.svg"
+                    alt=""
+                  />Grow Light</span
+                ><b class="on"><span class="sr-only">ON</span></b>
+              </button>
+              <button
+                type="button"
+                class="device-row"
+                data-device="waterPump"
+                aria-pressed="false"
+              >
+                <span
+                  ><img
+                    class="device-icon"
+                    src="assets/droplet.svg"
+                    alt=""
+                  />Pump Water</span
+                ><b class="off"><span class="sr-only">OFF</span></b>
+              </button>
+              <button
+                type="button"
+                class="device-row"
+                data-device="camera"
+                aria-pressed="true"
+              >
+                <span
+                  ><img
+                    class="device-icon"
+                    src="assets/camera-small.svg"
+                    alt=""
+                  />Camera</span
+                ><b class="on"><span class="sr-only">ON</span></b>
+              </button>
+              <button type="button" class="device-row" data-device="wifi">
+                <span
+                  ><img
+                    class="device-icon"
+                    src="assets/wifi.svg"
+                    alt=""
+                  />WiFi</span
+                ><b class="on"><span class="sr-only">CONNECTED</span></b>
+              </button>
+            </div>
+          </article>
+        </section>
+        <section class="panel chart-panel" id="dashboardMoisture">
+          <div class="soil-heading">
+            <img src="assets/graph.svg" alt="" />
+            <h3>SOIL MOISTURE</h3>
+          </div>
+          <div class="soil-body">
+            <div class="chart-wrap">
+              <canvas
+                id="moistureChart"
+                role="img"
+                aria-label="ตัวอย่างกราฟความชื้นดินย้อนหลัง 24 ชั่วโมง เส้นสีเหลืองคือความชื้น เส้นสีแดงคือเกณฑ์ 25 เปอร์เซ็นต์"
+              ></canvas>
+            </div>
+            <div class="chart-note">
+              <p>
+                Soil Moisture<br />The yellow line represents soil moisture.<br />The
+                red line indicates below the threshold.
+              </p>
+              <p>If Soil moisture is below 25%<br />Turn on the water pump.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </section>
+    <!-- Footer ส่วนกลาง แสดงทุกหน้า รวมถึงหน้า Connect -->
+    <footer class="site-footer">SUNFLOWER IOT v1.3 Computer engineering project, RMUTL Chiang Mai </footer>
+    <div class="toast" id="toast" role="status"></div>
+    <script src="js/api.js"></script>
+    <script src="js/analytics-data.js"></script>
+    <script src="js/dashboard-chart.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/devices.js"></script>
+    <script src="js/about.js"></script>
+    <script src="js/analytics.js"></script>
+    <script src="js/camera.js"></script>
+    <!-- Router ต้องโหลดท้ายสุด หลังจากสร้างทุกหน้าครบ -->
+    <script src="js/router.js"></script>
+  </body>
+</html>

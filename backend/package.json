@@ -1,0 +1,21 @@
+{
+  "name": "sunflower-iot",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "camera": "node --env-file-if-exists=.env server/camera-service.js",
+    "add-device": "node --env-file-if-exists=.env server/scripts/add-device.js",
+    "seed": "node --env-file-if-exists=.env server/scripts/seed-mock.js",
+    "import-xampp": "node --env-file-if-exists=.env server/scripts/import-xampp.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mysql2": "^3.24.4"
+  }
+}
