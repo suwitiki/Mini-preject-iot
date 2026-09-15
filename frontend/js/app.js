@@ -10,6 +10,12 @@ const deviceState = {
   waterPump: false,
   camera: true,
 };
+// Login หน้า Devices (ตรวจรหัสใน devices.js): ชื่อผู้ใช้ที่ login อยู่ (null = ยังไม่ login)
+let loginUser = null;
+function setLoginUser(user) {
+  loginUser = user;
+  window.dispatchEvent(new Event("authchange"));
+}
 // ความชื้นดิน 24 ชม. จาก API ให้ dashboard-chart.js (null = ใช้ข้อมูลจำลอง)
 let soilSeries = null;
 const deviceQuery = () =>
@@ -62,6 +68,10 @@ async function saveSettings(changes) {
 function toggleDevice(key) {
   if (key === "wifi") {
     toast("Wi-Fi เชื่อมต่ออยู่แล้ว");
+    return;
+  }
+  if (!loginUser) {
+    toast("กรุณาเข้าสู่ระบบที่หน้า Devices ก่อน");
     return;
   }
   if (key !== "camera" && deviceState.mode === "auto") {

@@ -117,6 +117,39 @@
   align-self: center;
   font-weight: 600;
 }
+/* Devices login */
+.connect-card.devices-login {
+  min-height: 0;
+  margin: 20px auto;
+}
+.devices-login > p {
+  margin: 12px 0 32px;
+}
+.devices-login label {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.devices-login input {
+  margin-bottom: 20px;
+}
+.devices-user {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.devices-logout {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
 .devices-note {
   font-size: 12px;
   color: var(--muted);

@@ -12,6 +12,20 @@
     '</span><span class="control-label">ON</span></button>';
 
     page.innerHTML = `
+    <!-- ต้อง login ก่อนจึงเห็นการตั้งค่า (เซิร์ฟเวอร์ตรวจรหัสที่ POST api/login) -->
+    <form class="connect-card devices-login" id="devicesLogin" hidden>
+      <span class="connect-logo brand-mark" aria-hidden="true">🔒</span>
+      <h1>DEVICES LOGIN</h1>
+      <p>เข้าสู่ระบบก่อนตั้งค่าอุปกรณ์</p>
+      <label for="loginUser">Username</label>
+      <input id="loginUser" autocomplete="username" required>
+      <label for="loginPass">Password</label>
+      <input id="loginPass" type="password" autocomplete="current-password" required>
+      <p class="form-error" id="loginError"></p>
+      <button class="connect-button" type="submit">LOGIN</button>
+    </form>
+    <div id="devicesSettings" hidden>
+    <div class="devices-user"><span id="devicesUser"></span><button type="button" class="devices-logout" id="devicesLogout">LOGOUT</button></div>
     <!-- ทุกปุ่มอ่าน/เขียน deviceState แล้วบันทึกผ่าน PATCH api/settings -->
     <div class="settings-grid">
       <section class="settings-card">
@@ -50,6 +64,7 @@
         <h2><img src="assets/wifi.svg" alt="">Wi-Fi Network</h2>
         <div class="settings-body"><div class="setting-row"><strong>Wi-Fi Network</strong><strong>Status</strong></div><div class="setting-row"><span id="deviceNetwork"></span><output>CONNECTED</output></div><button type="button" class="change-network" id="changeNetwork">CHANGE NETWORK</button></div>
       </section>
+    </div>
     </div>`;
   document.getElementById("dashboardShell").appendChild(page);
   const inputs = [
@@ -150,7 +165,42 @@
     localStorage.removeItem("sunflowerNetwork");
     logout();
   });
+  // ---------- Login: ยังไม่ login เห็นแค่ฟอร์ม, login แล้วเห็นการตั้งค่า ----------
+  // ตรวจรหัสในเบราว์เซอร์ (ไม่ผ่าน backend) จำไว้ใน sessionStorage จนกว่าจะปิดแท็บ
+  const LOGIN = { user: "suwiti", pass: "122333" };
+  const loginForm = document.getElementById("devicesLogin"),
+    loginError = document.getElementById("loginError");
+  function renderAuth() {
+    loginForm.hidden = Boolean(loginUser);
+    document.getElementById("devicesSettings").hidden = !loginUser;
+    document.getElementById("devicesUser").textContent = loginUser
+      ? "เข้าสู่ระบบเป็น " + loginUser
+      : "";
+  }
+  loginForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const username = document.getElementById("loginUser").value.trim(),
+      password = document.getElementById("loginPass").value;
+    if (username !== LOGIN.user || password !== LOGIN.pass) {
+      document.getElementById("loginPass").value = "";
+      loginError.textContent = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+      return;
+    }
+    loginForm.reset();
+    loginError.textContent = "";
+    sessionStorage.setItem("sunflowerDevicesUser", username);
+    setLoginUser(username);
+    toast("เข้าสู่ระบบแล้ว");
+  });
+  document.getElementById("devicesLogout").addEventListener("click", () => {
+    sessionStorage.removeItem("sunflowerDevicesUser");
+    setLoginUser(null);
+    toast("ออกจากระบบแล้ว");
+  });
+
+  window.addEventListener("authchange", renderAuth);
   window.addEventListener("deviceschange", render);
   window.addEventListener("connectionchange", render);
+  setLoginUser(sessionStorage.getItem("sunflowerDevicesUser"));
   render();
 })();
