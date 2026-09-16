@@ -1,5 +1,6 @@
 # Green House website. The API and MySQL run separately in ../Garden-Dataset.
 # Start Garden-Dataset first, then open http://localhost:8082.
+# LIVE CAMERA: run `npm run camera` in ./backend on the PC with the webcam (Docker can't see USB devices).
 services:
   frontend:
     image: nginx:1.27-alpine
@@ -9,3 +10,7 @@ services:
       - "8082:80"
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    # host.docker.internal = เครื่องที่เสียบ webcam (Docker Desktop มีให้อยู่แล้ว, Linux ต้องบรรทัดนี้)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
