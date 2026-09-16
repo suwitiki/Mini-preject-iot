@@ -119,10 +119,14 @@
       key === "temperature"
         ? Math.min(0, Math.floor(Math.min(...values) / 10) * 10)
         : 0;
+    // ความชื้นและดินเป็นเปอร์เซ็นต์ 0–100 แต่ค่า Light จากเซนเซอร์
+    // อาจเกิน 100 ได้ จึงขยายแกนเพื่อไม่ตัดจุดข้อมูลทิ้ง
     const max =
       key === "temperature"
         ? Math.max(50, Math.ceil(Math.max(...values) / 10) * 10)
-        : 100;
+        : key === "light"
+          ? Math.max(100, Math.ceil(Math.max(...values) / 10) * 10)
+          : 100;
     const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
     const start = Date.parse(rows[0].timestamp),
       end = Date.parse(rows[rows.length - 1].timestamp);

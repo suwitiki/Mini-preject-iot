@@ -1,8 +1,7 @@
 // Opened as a local file there is no Express server to call, so fall back to demo data.
 // deviceId is also used by the Dashboard (app.js) for latest readings and settings.
 window.analyticsConfig = {
-  mode: location.protocol === "file:" ? "mock" : "api",
-  baseUrl: "api",
+  mode: "api",
   deviceId: "sunflower-01",
 };
 
@@ -72,19 +71,13 @@ window.AnalyticsData = (() => {
     if (![1, 3, 7].includes(days)) throw new Error("ช่วงเวลาไม่ถูกต้อง");
     const config = window.analyticsConfig;
     if (config.mode === "mock") return mock(days);
-    const url = new URL(
-      config.baseUrl.replace(/\/$/, "") + "/analytics",
-      location.href,
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    return validate(
+      await Api.get(
+        "analytics?" +
+          new URLSearchParams({ deviceId: config.deviceId, days }),
+      ),
     );
-    
-    url.search = new URLSearchParams({ deviceId: config.deviceId, days });
-    const response = await fetch(url, {
-      signal,
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok)
-      throw new Error("โหลดข้อมูลไม่สำเร็จ (HTTP " + response.status + ")");
-    return validate(await response.json());
   }
   return { load };
 })();
