@@ -1,7 +1,7 @@
-// เรียก Express API ของโปรเจกต์นี้
-// เปิดเป็นไฟล์ (file://) ไม่มีเซิร์ฟเวอร์ → demo = true ใช้ข้อมูลจำลอง ไม่บันทึกอะไร
+// API ของ Garden-Dataset ที่รันด้วย Docker (PHP ที่ port 8080)
+// เปลี่ยน URL ได้ก่อนโหลดไฟล์นี้ด้วย window.GARDEN_API_URL
 window.Api = (() => {
-  const demo = location.protocol === "file:";
+  const baseUrl = (window.GARDEN_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
   async function request(method, path, body) {
     const init = { method, headers: { Accept: "application/json" } };
@@ -11,7 +11,12 @@ window.Api = (() => {
     }
     let response;
     try {
-      response = await fetch("api/" + path, init);
+      // ฝั่ง PHP ใช้ชื่อไฟล์ตาม endpoint เช่น latest.php และ settings.php
+      const [route, query = ""] = path.split("?", 2);
+      response = await fetch(
+        baseUrl + "/" + encodeURIComponent(route) + ".php" + (query ? "?" + query : ""),
+        init,
+      );
     } catch {
       throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
     }
@@ -25,7 +30,7 @@ window.Api = (() => {
   }
 
   return {
-    demo,
+    demo: false,
     get: (path) => request("GET", path),
     patch: (path, body) => request("PATCH", path, body),
   };

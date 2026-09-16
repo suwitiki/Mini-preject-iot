@@ -3,7 +3,7 @@
 //   npm run camera              start it (keep this terminal open)
 //   npm run camera -- --list    show camera names for CAMERA_DEVICE
 // Settings in .env: CAMERA_DEVICE (default "HD video"), CAMERA_PORT (8090), CAMERA_FPS (10),
-// CAMERA_WIDTH (640), FFMPEG_PATH (default: winget's ffmpeg, else ffmpeg on PATH).
+// CAMERA_WIDTH (640), CAMERA_HOST (0.0.0.0), FFMPEG_PATH (default: winget's ffmpeg, else ffmpeg on PATH).
 // The camera is only opened while someone is watching, and released 5 seconds after the last viewer leaves.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -13,7 +13,9 @@ import path from "node:path";
 const env = process.env;
 const FFMPEG = findFfmpeg();
 const DEVICE = env.CAMERA_DEVICE || "HD video";
-const HOST = env.CAMERA_HOST || "127.0.0.1";
+// Listen on every interface: the nginx container reaches us through host.docker.internal,
+// which arrives from the Docker network, not from 127.0.0.1. Set CAMERA_HOST=127.0.0.1 to keep it local.
+const HOST = env.CAMERA_HOST || "0.0.0.0";
 const PORT = Number(env.CAMERA_PORT) || 8090;
 const FPS = Number(env.CAMERA_FPS) || 10;
 const WIDTH = Number(env.CAMERA_WIDTH) || 640;

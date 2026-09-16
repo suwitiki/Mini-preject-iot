@@ -27,6 +27,22 @@ Smart Sunflower Sprout Monitoring System
 
 ...
 
+## ▶️ เปิดใช้งาน
+
+```powershell
+cd ../Garden-Dataset; docker compose up -d   # API + MySQL
+cd ../Green_House;    docker compose up -d   # เว็บที่ http://localhost:8082
+cd backend;           npm run camera         # LIVE CAMERA — เปิดหน้าต่างนี้ทิ้งไว้
+```
+
+LIVE CAMERA ดับเบิลคลิก `start-camera.cmd` แทนก็ได้ · ปิดหน้าต่างนั้น = ภาพบนเว็บกลับไปเป็นภาพตัวอย่าง
+
+กล้องเป็น USB ที่เสียบกับเครื่อง ซึ่ง Docker มองไม่เห็น จึงต้องรัน `npm run camera`
+บนเครื่องนั้นเอง แล้ว nginx จะ proxy ให้ที่ `/api/camera` (ดู `nginx/default.conf`)
+
+ต้องมี [Node.js](https://nodejs.org) 22+ และ ffmpeg (`winget install Gyan.FFmpeg`)
+ดูชื่อกล้องด้วย `npm run camera -- --list` แล้วตั้ง `CAMERA_DEVICE` ใน `backend/.env`
+
 ## 🔧 Hardware
 
 - Arduino UNO Q
