@@ -1,0 +1,159 @@
+/* Plant Height (js/height.js): ใช้การ์ดและปุ่มช่วงเวลาจาก analytics.css */
+.height-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+.height-button {
+  border: 0;
+  border-radius: 5px;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 9px 18px;
+  font-size: 14px;
+}
+.height-button.secondary,
+.height-button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+.height-button[aria-pressed="true"] {
+  outline: 2px solid var(--primary);
+}
+.height-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.height-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.height-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.height-gallery a {
+  color: var(--text);
+  text-decoration: none;
+  font-size: 11px;
+}
+.height-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--surface);
+  margin-bottom: 4px;
+}
+/* HEIGHT SETUP: ปุ่มบนหัว LIVE CAMERA กางแผงใต้แถวกล้อง แล้วคลิกจุดบนภาพ LIVE CAMERA */
+.height-toggle {
+  margin-left: auto;
+  border: 0;
+  border-radius: 5px;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.height-toggle[aria-expanded="true"] {
+  background: #fff;
+  color: var(--text);
+  outline: 2px solid var(--primary);
+}
+.camera-row .camera-body {
+  position: relative;
+}
+/* SVG ทับภาพพอดีเท่ากรอบภาพ (camera-body มี padding 16px 32px) · slice = object-fit: cover */
+#heightMarks {
+  position: absolute;
+  inset: 16px 32px;
+  width: calc(100% - 64px);
+  height: calc(100% - 32px);
+  pointer-events: none;
+}
+.camera-body.picking > img {
+  cursor: crosshair;
+  outline: 3px solid #ff3547;
+}
+.height-setup-panel {
+  margin-bottom: 20px;
+}
+.height-setup-panel .height-live {
+  margin: 20px 28px 0;
+}
+.height-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  padding: 4px 28px 24px;
+}
+.height-tools .analysis-controls {
+  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+.height-live {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: var(--page-tint);
+  font-size: 13px;
+}
+.height-step {
+  margin: 18px 0 6px;
+  font-size: 13px;
+}
+.height-field {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.height-field input,
+.height-field select {
+  width: 90px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.height-field select {
+  width: auto;
+}
+.height-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .height-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .height-tools {
+    grid-template-columns: 1fr;
+    padding: 4px 16px 16px;
+  }
+  .height-setup-panel .height-live {
+    margin: 16px 16px 0;
+  }
+}
+.height-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.height-more {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.height-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
