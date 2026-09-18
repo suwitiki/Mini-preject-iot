@@ -1,7 +1,9 @@
-# Green House website. The API and MySQL run separately in ../Garden-Dataset.
-# Start Garden-Dataset first, then open http://localhost:8082.
-# LIVE CAMERA: run `npm run camera` in ./backend on the PC with the webcam (Docker can't see USB devices).
+# Green House website
+# Frontend + Node.js Backend
+# Database is hosted on HostAtom
+
 services:
+
   frontend:
     image: nginx:1.27-alpine
     container_name: green-house-frontend
@@ -11,6 +13,22 @@ services:
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-    # host.docker.internal = เครื่องที่เสียบ webcam (Docker Desktop มีให้อยู่แล้ว, Linux ต้องบรรทัดนี้)
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: green-house-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+
+      DB_HOST: thsv97.hostatom.com
+      DB_PORT: 3306
+      DB_USER: netparam_greenhome
+      DB_PASS: L_s2vPW5?chonyu6
+      DB_NAME: netparam_greenhome
