@@ -1,0 +1,5 @@
+# Setup and results of this PC: calibration, empty-scene photo, measurements and photos
+config.json
+data/
+captures/
+__pycache__/
