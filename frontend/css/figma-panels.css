@@ -93,29 +93,6 @@
 .device-row b.off {
   background: #ff3547;
 }
-/* Canvas: dashboard-chart.js */
-.soil-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 189px;
-  gap: 40px;
-  padding: 40px 52px;
-}
-.chart-wrap {
-  height: 217px;
-  min-width: 0;
-}
-.chart-wrap canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.chart-note {
-  font-size: 12px;
-  line-height: 1.6;
-}
-.chart-note p {
-  margin: 0 0 28px;
-}
 @media (max-width: 620px) {
   .plant-panel {
     padding: 10px;
@@ -129,16 +106,6 @@
   }
   .device-row > span {
     font-size: 12px;
-  }
-  .soil-body {
-    grid-template-columns: 1fr;
-    padding: 24px 16px;
-    gap: 16px;
-  }
-  .chart-note {
-    display: flex;
-    gap: 16px;
-    font-size: 11px;
   }
   .plant-tabs button {
     font-size: 12px;

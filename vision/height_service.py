@@ -46,10 +46,12 @@ CAMERA_URL = os.environ.get("CAMERA_URL", "http://127.0.0.1:8090/stream")
 HOST = os.environ.get("VISION_HOST", "0.0.0.0")
 PORT = int(os.environ.get("VISION_PORT", "8091"))
 IDLE_SECONDS = 5  # ไม่มีใครใช้ภาพเกินนี้ = เลิกดึงภาพ เพื่อให้ camera-service ปิดกล้อง
-SMOOTH_FRAMES = 10  # ค่าบนภาพสด = มัธยฐานของกี่เฟรมล่าสุด
+SMOOTH_FRAMES = 25  # ค่าบนภาพสด = มัธยฐานของกี่เฟรมล่าสุด
 CAPTURE_FRAMES = 15  # ตอนบันทึกใช้มัธยฐานของกี่เฟรม
 WARMUP_FRAMES = 25  # กล้องเพิ่งเปิดยังปรับแสงไม่นิ่ง: ไม่ใช้กี่เฟรมแรกตอนถ่ายฉากเปล่า / บันทึก
 MAX_OBJECT_RATIO = 0.6  # วัตถุกินพื้นที่เกินสัดส่วนนี้ของกรอบ = ฉากเปลี่ยนทั้งภาพ (แสง / กล้องขยับ) ไม่ใช่วัตถุ
+MISS_TOLERANCE = 5  # หาวัตถุไม่เจอกี่เฟรมติดกันจึงทิ้งค่าที่สะสมไว้ (พลาดแวบเดียวไม่ควรทำให้ตัวเลขกระโดด)
+DEADBAND_CM = 0.2  # ค่าที่วัดได้เปลี่ยนน้อยกว่านี้ = ยังไม่ขยับตัวเลขที่แสดง กันเลขทศนิยมวิ่งไปมา
 
 DEFAULT_CONFIG = {
     # จุดสองจุดบนไม้บรรทัด (พิกัดพิกเซลในภาพ) และระยะจริงระหว่างสองจุดนั้น
@@ -63,9 +65,17 @@ DEFAULT_CONFIG = {
     # box = เทียบกับภาพฉากเปล่า (สิ่งของ) · plant = หาสีเขียว (ต้นอ่อน)
     "mode": "box",
     "diff_threshold": 30,
-    "green": {"h_low": 35, "h_high": 85, "s_min": 60, "v_min": 40},
+    # ต้นอ่อนย้อนแสงสีออกเหลืองอมเขียว (hue ~30-45) ไม่ใช่เขียวสด ช่วงจึงต้องคลุมลงมาถึงโทนเหลือง
+    # แต่ h_low 25 / s_min 40 กว้างเกินไป: วงกบไม้กับผนังที่โดนแดดเข้าช่วงนี้ด้วย มาสก์เลยลามขึ้นไป
+    # ทั้งภาพเป็นครั้งคราว (วัดได้ ~269 พิกเซล = สูงกว่าความจริง 5 เท่า) — 30/60 คือขอบที่ยังจับ
+    # ใบครบแต่ไม่ติดฉากหลัง
+    "green": {"h_low": 30, "h_high": 85, "s_min": 60, "v_min": 40},
     # วัตถุชิ้นเล็กกว่าสัดส่วนนี้ของกรอบถือเป็นสัญญาณรบกวน
-    "min_area_ratio": 0.002,
+    "min_area_ratio": 0.005,
+    # ยอดวัตถุ = เส้นที่มีพิกเซลอยู่เหนือมันกี่ % (ไม่ใช่พิกเซลสูงสุดจุดเดียว) ยิ่งมากยิ่งนิ่งแต่วัดได้เตี้ยลง
+    "top_percentile": 0.5,
+    # โหมด plant: ก้อนที่ลอยห่างจากต้นเกินสัดส่วนนี้ของความสูงกรอบ ไม่นับเป็นส่วนของต้น
+    "max_gap_ratio": 0.05,
     # แคป + บันทึกอัตโนมัติทุกกี่นาที (0 = ปิด)
     "interval_min": 60,
 }
@@ -97,6 +107,18 @@ def cm_per_px(cfg):
         return None
     px = float(np.hypot(ruler["p2"][0] - ruler["p1"][0], ruler["p2"][1] - ruler["p1"][1]))
     return ruler["cm"] / px if px >= 5 else None
+
+
+def ruler_out_of_frame(cfg, frame):
+    """ข้อความเตือนเมื่อจุดไม้บรรทัดที่บันทึกไว้อยู่นอกภาพจริง (สเกลที่ได้จะผิด) ปกติคืนค่าว่าง"""
+    ruler = cfg.get("ruler")
+    if not ruler or frame is None:
+        return ""
+    h, w = frame.shape[:2]
+    if all(0 <= x < w and 0 <= y < h for x, y in (ruler["p1"], ruler["p2"])):
+        return ""
+    return (f"ไม้บรรทัดที่ตั้งไว้ {tuple(ruler['p1'])}→{tuple(ruler['p2'])} อยู่นอกภาพ {w}x{h} "
+            "— สเกลไม่ถูกต้อง ให้ตั้งไม้บรรทัดใหม่บนภาพสด หรือใส่ความสูงจริงแล้วกดปรับเทียบ")
 
 
 def scale_error_cm(cfg):
@@ -142,6 +164,42 @@ def segment(roi_img, cfg, bg_roi):
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
 
 
+def rooted_contours(kept, gap):
+    """เก็บเฉพาะก้อนที่ไล่ต่อกันลงมาถึงก้อนที่ลงไปต่ำสุด โดยยอมให้ขาดช่วงได้ไม่เกิน gap พิกเซล
+
+    ต้นอ่อนแตกเป็นหลายก้อนก็จริง แต่ทุกก้อนจะซ้อนแนวตั้งไล่ลงมาถึงโคน ส่วนเศษเขียวที่ลอยอยู่
+    เหนือต้น (แสงสะท้อน ใบไม้ปลิว ขอบกระถาง) จะมีช่องว่างคั่น — และมันโผล่คนละที่ทุกเฟรม
+    จึงเป็นตัวการหลักที่ทำให้ยอดกระตุก"""
+    boxes = [cv2.boundingRect(c) for c in kept]
+    order = sorted(range(len(kept)), key=lambda i: boxes[i][1] + boxes[i][3], reverse=True)
+    chosen, chain_top = {order[0]}, boxes[order[0]][1]
+    while True:
+        grew = False
+        for i in order:
+            if i not in chosen and boxes[i][1] + boxes[i][3] >= chain_top - gap:
+                chosen.add(i)
+                chain_top = min(chain_top, boxes[i][1])
+                grew = True
+        if not grew:
+            return [kept[i] for i in sorted(chosen)]
+
+
+def edge_rows(mask, percentile):
+    """แถวบนสุด/ล่างสุดของวัตถุใน mask แบบทนสัญญาณรบกวน หรือ None เมื่อไม่มีพิกเซลเลย
+
+    ไล่จากขอบเข้ามาจนพิกเซลสะสมถึง percentile% ของทั้งหมด แทนการใช้พิกเซลสุดขั้วจุดเดียว:
+    ค่าสุดขั้วขึ้นกับพิกเซลเดียว พิกเซลเขียวหลุดมาจุดเดียว (ใบไหว แสงวูบ noise จาก JPEG)
+    ก็ดึงยอดขึ้นไปทั้งเส้น ค่าที่ได้จึงกระตุกทุกเฟรมโดยที่ต้นไม่ได้ขยับ"""
+    per_row = np.count_nonzero(mask, axis=1)
+    total = int(per_row.sum())
+    if total == 0:
+        return None
+    need = max(1.0, total * percentile / 100.0)
+    top = int(np.searchsorted(np.cumsum(per_row), need))
+    bottom = len(per_row) - 1 - int(np.searchsorted(np.cumsum(per_row[::-1]), need))
+    return top, max(top, bottom)
+
+
 def roi_rect(cfg, w, h):
     if not cfg["roi"]:
         return 0, 0, w, h
@@ -180,11 +238,20 @@ def measure(frame, cfg, background):
 
     if cfg["mode"] == "box":
         # สิ่งของ = ชิ้นใหญ่สุดชิ้นเดียว ไม่ให้เงา / ขอบจอ / สายไฟที่ขยับนิดหน่อยดึงยอดขึ้นไป
-        # (ต้นอ่อนใบแยกกันเป็นหลายชิ้น จึงรวมทุกชิ้น — ใช้กรอบวัดกันของอื่นแทน)
         kept = [max(kept, key=cv2.contourArea)]
-    pts = np.vstack(kept)
-    top = int(pts[:, 0, 1].min()) + ry
-    bottom = cfg["baseline_y"] if cfg["baseline_y"] is not None else int(pts[:, 0, 1].max()) + ry
+    else:
+        # ต้นอ่อนใบแยกกันเป็นหลายชิ้น จึงรวมทุกชิ้นที่ต่อถึงโคน แต่ตัดเศษที่ลอยอยู่เหนือต้นทิ้ง
+        kept = rooted_contours(kept, cfg.get("max_gap_ratio", DEFAULT_CONFIG["max_gap_ratio"]) * rh)
+    # เติมรูปร่างที่เก็บไว้กลับเป็นพิกเซลก่อน: จุดใน contour คือมุมที่ CHAIN_APPROX_SIMPLE เหลือไว้
+    # เอามาหาเปอร์เซ็นไทล์ตรงๆ ไม่ได้ เพราะแต่ละจุดไม่ได้แทนพื้นที่เท่ากัน
+    solid = np.zeros(mask.shape, np.uint8)
+    cv2.drawContours(solid, kept, -1, 255, cv2.FILLED)
+    edges = edge_rows(solid, cfg.get("top_percentile", DEFAULT_CONFIG["top_percentile"]))
+    if edges is None:
+        result.update(message="ไม่พบวัตถุ", note="No object found")
+        return result
+    top = edges[0] + ry
+    bottom = cfg["baseline_y"] if cfg["baseline_y"] is not None else edges[1] + ry
     result.update(top=top, bottom=bottom, contours=kept)
     if bottom > top:
         result["px"] = bottom - top
@@ -218,7 +285,8 @@ def annotate(frame, cfg, m, height_cm, note="", px=None):
     # ตัวเลขใหญ่ข้างยอดวัตถุ: เป็น ซม. เมื่อมีสเกล ยังไม่มีสเกลแสดงเป็นพิกเซลไปก่อน
     if m["px"] and px:
         label = f"{height_cm:.1f} cm" if height_cm is not None else f"{px:.0f} px"
-        bx, _, bw, _ = cv2.boundingRect(np.vstack(m["contours"]))
+        # เฟรมที่หลุดชั่วคราวไม่มี contour แต่ยังมีค่าที่ smooth ไว้: วางป้ายอิงกรอบแทน
+        bx, bw = cv2.boundingRect(np.vstack(m["contours"]))[::2] if m["contours"] else (0, rw)
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 1.2, 3)
         lx = bx + rx + bw + 10 if bx + rx + bw + 10 + tw < w - 50 else max(4, bx + rx - tw - 10)
         ly = min(max(m["top"] + th + 6, 75), h - 4)  # ไม่ทับข้อความมุมซ้ายบน (2 บรรทัดแรก)
@@ -257,8 +325,11 @@ class Vision:
         self.jpeg = None  # ภาพล่าสุดพร้อมเส้นวัด (JPEG)
         self.frame_id = 0
         self.warm_id = 0  # frame_id ที่ถือว่ากล้องปรับแสงนิ่งแล้ว
-        self.last = None  # ผลวัดของเฟรมล่าสุด
-        self.recent = deque(maxlen=SMOOTH_FRAMES)  # พิกเซลความสูงของเฟรมล่าสุดๆ
+        self.last = None  # ผลวัดดิบของเฟรมล่าสุด (ใช้ตอนบันทึก)
+        self.shown = None  # ผลวัดที่ใช้วาด/แสดงผล = ค่าที่ smooth แล้ว
+        self.recent = deque(maxlen=SMOOTH_FRAMES)  # (ขอบบน, ขอบล่าง) ของเฟรมล่าสุดๆ
+        self.misses = 0  # หาวัตถุไม่เจอติดกันมากี่เฟรม
+        self.shown_cm = None  # ตัวเลขที่กำลังแสดง (ขยับตาม deadband ไม่ใช่ทุกเฟรม)
         self.error = ""
         self.wanted_until = 0.0
         self.reader = None
@@ -271,6 +342,33 @@ class Vision:
             return None
         img = cv2.imread(str(BACKGROUND_PATH))
         return None if img is None else cv2.GaussianBlur(img, (5, 5), 0)
+
+    def _reset_smoothing(self):
+        """ทิ้งค่าที่สะสมไว้ทั้งหมด (ต้องถือ self.lock) — ใช้เมื่อฉาก สเกล หรือกรอบเปลี่ยน"""
+        self.recent.clear()
+        self.misses = 0
+        self.shown = None
+        self.shown_cm = None
+
+    def _smoothed(self):
+        """(ขอบบน, ขอบล่าง, ความสูงพิกเซล) = มัธยฐานหลายเฟรม หรือ None (ต้องถือ self.lock)
+
+        เฉลี่ยที่ "ตำแหน่งขอบ" ไม่ใช่ที่ผลต่าง เส้นที่วาดจึงมาจากค่าเดียวกับตัวเลข
+        และนิ่งเท่ากัน — เดิมเส้นวาดจากเฟรมดิบเลยกระตุกกว่าตัวเลขและชี้ไม่ตรงกัน"""
+        if not self.recent:
+            return None
+        top = int(statistics.median(t for t, _ in self.recent))
+        bottom = int(statistics.median(b for _, b in self.recent))
+        return (top, bottom, bottom - top) if bottom > top else None
+
+    def _display_cm(self, cm):
+        """ตัวเลขที่แสดง: ขยับเมื่อต่างจากเดิมตั้งแต่ DEADBAND_CM ขึ้นไป (ต้องถือ self.lock)
+
+        ต้นไม้โตช้ากว่าสัญญาณรบกวนมาก การให้เลขนิ่งจนกว่าจะเปลี่ยนจริงจึงอ่านง่ายกว่า
+        ค่าจะไม่ตกค้าง เพราะการโตสะสมไปเรื่อยๆ จนข้าม deadband เอง"""
+        if cm is None or self.shown_cm is None or abs(cm - self.shown_cm) >= DEADBAND_CM:
+            self.shown_cm = cm
+        return self.shown_cm
 
     def height_cm(self, px):
         scale = cm_per_px(self.cfg)
@@ -291,7 +389,7 @@ class Vision:
             with self.lock:
                 if time.monotonic() >= self.wanted_until:
                     self.frame = self.jpeg = self.last = None
-                    self.recent.clear()
+                    self._reset_smoothing()
                     self.reader = None
                     return
             try:
@@ -319,7 +417,7 @@ class Vision:
                 with self.lock:
                     self.error = f"ต่อกล้องไม่ได้ ({CAMERA_URL}) — เปิด start-camera.cmd ก่อน: {err}"
                     self.frame = self.jpeg = self.last = None
-                    self.recent.clear()
+                    self._reset_smoothing()
                     self.lock.notify_all()
                 time.sleep(2)
 
@@ -329,13 +427,24 @@ class Vision:
         m = measure(frame, cfg, background)
         with self.lock:
             if m["px"] is None:
-                self.recent.clear()
+                # พลาดแวบเดียว (ใบไหว แสงวูบ) ไม่ควรล้างของที่สะสมมา ไม่งั้นตัวเลขกระโดดกลับไปตั้งต้นใหม่
+                self.misses += 1
+                if self.misses >= MISS_TOLERANCE:
+                    self._reset_smoothing()
             else:
-                self.recent.append(m["px"])
-            px = statistics.median(self.recent) if self.recent else None
-            ok, jpg = cv2.imencode(".jpg", annotate(frame, cfg, m, self.height_cm(px), m["note"], px),
+                self.misses = 0
+                self.recent.append((m["top"], m["bottom"]))
+            smooth = self._smoothed()
+            shown = dict(m)
+            if smooth:
+                shown["top"], shown["bottom"], shown["px"] = smooth
+                if m["px"] is None:
+                    shown["message"] = shown["note"] = ""  # ยังยึดค่าเดิมอยู่ ไม่ต้องขึ้น "ไม่พบวัตถุ" แวบเดียว
+            px = shown["px"]
+            height = self._display_cm(self.height_cm(px))
+            ok, jpg = cv2.imencode(".jpg", annotate(frame, cfg, shown, height, shown["note"], px),
                                    [cv2.IMWRITE_JPEG_QUALITY, 80])
-            self.frame, self.last, self.error = frame, m, ""
+            self.frame, self.last, self.shown, self.error = frame, m, shown, ""
             if ok:
                 self.jpeg = jpg.tobytes()
             self.frame_id += 1
@@ -358,7 +467,8 @@ class Vision:
 
     def status(self):
         with self.lock:
-            px = statistics.median(self.recent) if self.recent else None
+            smooth = self._smoothed()
+            px = None if smooth is None else smooth[2]
             return {
                 "config": self.cfg,
                 "cmPerPx": cm_per_px(self.cfg),
@@ -366,8 +476,9 @@ class Vision:
                 "pixelHeight": px,
                 "hasBackground": self.background is not None,
                 "frame": None if self.frame is None else {"width": self.frame.shape[1], "height": self.frame.shape[0]},
-                "heightCm": self.height_cm(px),
-                "message": self.error or (self.last or {}).get("message", ""),
+                "heightCm": None if px is None else self.shown_cm,
+                "message": (self.error or (self.shown or self.last or {}).get("message", "")
+                            or ruler_out_of_frame(self.cfg, self.frame)),
                 "nextCaptureAt": self.next_capture_at,
             }
 
@@ -376,23 +487,32 @@ class Vision:
         if not isinstance(cm, (int, float)) or not 0 < cm <= 200:
             raise BadRequest("ความสูงจริงต้องอยู่ระหว่าง 0–200 ซม.")
         with self.lock:
-            if len(self.recent) < 5:
+            smooth = self._smoothed()
+            if len(self.recent) < 5 or smooth is None:
                 raise BadRequest("ยังไม่เห็นวัตถุนิ่งพอ — รอให้เส้นเขียวจับวัตถุได้สักครู่แล้วลองใหม่")
-            px = float(statistics.median(self.recent))
+            px = float(smooth[2])
             cfg = json.loads(json.dumps(self.cfg))
         cfg["samples"] = (cfg.get("samples") or [])[-(MAX_SAMPLES - 1):] + [{"px": px, "cm": float(cm)}]
         with self.lock:
             self.cfg = cfg
+            self.shown_cm = None  # สเกลเปลี่ยน ตัวเลขที่ค้างอยู่ใน deadband ใช้เทียบต่อไม่ได้
         save_config(cfg)
 
     def update_config(self, changes):
         with self.lock:
             cfg = json.loads(json.dumps(self.cfg))
-        cfg.update(validate_config(changes, cfg))
+            frame = self.frame
+        changes = validate_config(changes, cfg)
+        if changes.get("ruler") and frame is not None:
+            h, w = frame.shape[:2]
+            for point in (changes["ruler"]["p1"], changes["ruler"]["p2"]):
+                if not (0 <= point[0] < w and 0 <= point[1] < h):
+                    raise BadRequest(f"จุด {tuple(point)} อยู่นอกภาพ {w}x{h} — คลิกบนภาพสดอีกครั้ง")
+        cfg.update(changes)
         with self.lock:
             interval_changed = cfg["interval_min"] != self.cfg["interval_min"]
             self.cfg = cfg
-            self.recent.clear()
+            self._reset_smoothing()
         save_config(cfg)
         if interval_changed:
             self.schedule()
@@ -422,28 +542,35 @@ class Vision:
         cv2.imwrite(str(BACKGROUND_PATH), frame)
         with self.lock:
             self.background = cv2.GaussianBlur(frame, (5, 5), 0)
-            self.recent.clear()
+            self._reset_smoothing()
 
     def capture(self, source):
         """Measure over CAPTURE_FRAMES frames, save the photo and append a row to heights.csv."""
         with self.capture_lock:
             with self.lock:
                 cfg = self.cfg
-            pxs, frame, m = [], None, None
+            pxs, tops, bottoms, frame, m = [], [], [], None, None
             for frame, m in self.next_frames(CAPTURE_FRAMES, 30):
                 if m["px"] is not None:
                     pxs.append(m["px"])
+                    tops.append(m["top"])
+                    bottoms.append(m["bottom"])
 
             # เจอวัตถุไม่ถึงครึ่งของเฟรม = ค่าไม่นิ่ง ไม่บันทึกความสูง แต่ยังเก็บภาพไว้
-            px = statistics.median(pxs) if len(pxs) * 2 >= CAPTURE_FRAMES else None
+            enough = len(pxs) * 2 >= CAPTURE_FRAMES
+            px = statistics.median(pxs) if enough else None
             height = self.height_cm(px)
+            # เส้นในภาพที่เก็บต้องมาจากมัธยฐานชุดเดียวกับตัวเลข ไม่ใช่ขอบของเฟรมสุดท้ายเฟรมเดียว
+            shown = dict(m)
+            if enough:
+                shown.update(top=int(statistics.median(tops)), bottom=int(statistics.median(bottoms)), px=px)
             now = datetime.now().astimezone()
             folder = CAPTURE_DIR / now.strftime("%Y-%m-%d")
             folder.mkdir(parents=True, exist_ok=True)
             name = now.strftime("%H%M%S")
             cv2.imwrite(str(folder / f"{name}.jpg"), frame)
             cv2.imwrite(str(folder / f"{name}_measured.jpg"),
-                        annotate(frame, cfg, m, height, now.strftime("%Y-%m-%d %H:%M:%S"), px))
+                        annotate(frame, cfg, shown, height, now.strftime("%Y-%m-%d %H:%M:%S"), px))
 
             row = {
                 "timestamp": now.isoformat(timespec="seconds"),
@@ -536,6 +663,18 @@ def validate_config(changes, cfg):
             if not isinstance(value, int) or not 1 <= value <= 255:
                 raise BadRequest("diff_threshold ต้องอยู่ระหว่าง 1–255")
             out[key] = value
+        elif key == "top_percentile":
+            if not isinstance(value, (int, float)) or not 0 <= value <= 20:
+                raise BadRequest("top_percentile ต้องอยู่ระหว่าง 0–20")
+            out[key] = float(value)
+        elif key == "max_gap_ratio":
+            if not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                raise BadRequest("max_gap_ratio ต้องอยู่ระหว่าง 0–1")
+            out[key] = float(value)
+        elif key == "min_area_ratio":
+            if not isinstance(value, (int, float)) or not 0 < value <= 0.5:
+                raise BadRequest("min_area_ratio ต้องอยู่ระหว่าง 0–0.5")
+            out[key] = float(value)
         else:
             raise BadRequest(f"ไม่รู้จักค่า {key}")
     return out

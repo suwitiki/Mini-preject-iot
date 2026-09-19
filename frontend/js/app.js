@@ -1,4 +1,4 @@
-// สถานะร่วมของทุกหน้า: หน้า Connect จำลอง, การตั้งค่าอุปกรณ์ และข้อมูล Dashboard
+// สถานะร่วมของทุกหน้า: หน้า Login, การตั้งค่าอุปกรณ์ และข้อมูล Dashboard
 // เปิดผ่านเซิร์ฟเวอร์ = อ่าน/บันทึกฐานข้อมูลผ่าน Express API (js/api.js)
 // เปิดเป็นไฟล์ (file://) = โหมดสาธิต ข้อมูลจำลอง
 const $ = (s) => document.querySelector(s);
@@ -10,14 +10,12 @@ const deviceState = {
   waterPump: false,
   camera: true,
 };
-// Login หน้า Devices (ตรวจรหัสใน devices.js): ชื่อผู้ใช้ที่ login อยู่ (null = ยังไม่ login)
+// ชื่อผู้ใช้ที่ login อยู่ (null = ยังไม่ login) · ต้อง login ก่อนจึงเข้าหน้าอื่นได้
 let loginUser = null;
 function setLoginUser(user) {
   loginUser = user;
   window.dispatchEvent(new Event("authchange"));
 }
-// ความชื้นดิน 24 ชม. จาก API ให้ dashboard-chart.js (null = ใช้ข้อมูลจำลอง)
-let soilSeries = null;
 const deviceQuery = () =>
   "deviceId=" + encodeURIComponent(window.analyticsConfig.deviceId);
 
@@ -70,10 +68,6 @@ function toggleDevice(key) {
     toast("Wi-Fi เชื่อมต่ออยู่แล้ว");
     return;
   }
-  if (!loginUser) {
-    toast("กรุณาเข้าสู่ระบบที่หน้า Devices ก่อน");
-    return;
-  }
   if (key !== "camera" && deviceState.mode === "auto") {
     toast("เลือก MANUAL ที่หน้า Devices ก่อนควบคุมอุปกรณ์");
     return;
@@ -99,17 +93,14 @@ async function refreshDashboard() {
   if (Api.demo || !connected()) return;
   const query = deviceQuery();
   try {
-    const [latest, analytics, settings] = await Promise.all([
+    const [latest, settings] = await Promise.all([
       Api.get("latest?" + query),
-      Api.get("analytics?" + query + "&days=1"),
       Api.get("settings?" + query),
     ]);
     renderSensors(latest.reading);
-    soilSeries = analytics.readings;
     Object.assign(deviceState, settings);
     dashboardFailed = false;
     syncDevices();
-    drawChart();
   } catch (error) {
     // แจ้งครั้งเดียวจนกว่าจะโหลดสำเร็จ ไม่ให้ขึ้นซ้ำทุก 30 วินาที
     if (!dashboardFailed) toast("โหลดข้อมูล Dashboard ไม่สำเร็จ: " + error.message);
@@ -117,19 +108,19 @@ async function refreshDashboard() {
   }
 }
 
-// ---------- หน้า Connect (จำลอง ไม่ใช่ระบบ login) ----------
-const connected = () => localStorage.getItem("sunflowerConnected") === "true";
+// ---------- หน้า Login (ตรวจรหัสในเบราว์เซอร์ จำไว้ใน sessionStorage จนกว่าจะปิดแท็บ) ----------
+const LOGIN = { user: "suwiti", pass: "122333" };
+const connected = () => Boolean(loginUser);
 function showDashboard() {
   document.body.classList.remove("auth-mode");
   $("#connectScreen").hidden = true;
   $("#dashboardShell").hidden = false;
   renderClock();
   syncDevices();
-  drawChart();
   window.dispatchEvent(new Event("connectionchange"));
   refreshDashboard();
 }
-function showConnect() {
+function showLogin() {
   document.body.classList.add("auth-mode");
   document.body.classList.remove("analytics-mode", "about-mode");
   $("#connectScreen").hidden = false;
@@ -157,35 +148,36 @@ function toast(message) {
   clearTimeout(window.toastTimer);
   window.toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
 }
-$("#connectForm").addEventListener("submit", (event) => {
+$("#loginForm").addEventListener("submit", (event) => {
   event.preventDefault();
-  const network = $("#network").value,
-    password = $("#password").value,
+  const username = $("#loginUser").value.trim(),
+    password = $("#loginPass").value,
     error = $("#formError");
-  if (!network || password.length < 4) {
-    error.textContent = "กรุณาเลือก Wi-Fi และกรอกรหัสผ่านอย่างน้อย 4 ตัวอักษร";
+  if (username !== LOGIN.user || password !== LOGIN.pass) {
+    $("#loginPass").value = "";
+    error.textContent = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
     return;
   }
 
+  // ไม่บันทึกรหัสผ่าน เก็บแค่ชื่อผู้ใช้ที่ login อยู่
   error.textContent = "";
-  localStorage.setItem("sunflowerNetwork", network);
-  localStorage.setItem("sunflowerConnected", "true");
-
-  // ไม่บันทึกรหัสผ่าน: ฟอร์มนี้เป็น demo gate ไม่ใช่ระบบยืนยันตัวตนจริง
-  $("#password").value = "";
+  $("#loginForm").reset();
+  sessionStorage.setItem("sunflowerUser", username);
+  setLoginUser(username);
   showDashboard();
-  toast(`เชื่อมต่อ ${network} สำเร็จ`);
+  toast("เข้าสู่ระบบแล้ว");
 });
-// กลับหน้า Connect ผ่าน CHANGE NETWORK
+// ออกจากระบบ (ปุ่ม LOGOUT หน้า Devices) = กลับหน้า Login
 function logout() {
-  localStorage.removeItem("sunflowerConnected");
-  $("#connectForm").reset();
+  sessionStorage.removeItem("sunflowerUser");
+  setLoginUser(null);
+  $("#loginForm").reset();
   $("#formError").textContent = "";
   $("#mainNav").classList.remove("open");
   $("#menuToggle").setAttribute("aria-expanded", "false");
-  showConnect();
+  showLogin();
   window.scrollTo(0, 0);
-  $("#network").focus();
+  $("#loginUser").focus();
   toast("ออกจากระบบแล้ว");
 }
 
@@ -231,15 +223,14 @@ $("#menuToggle").addEventListener("click", () => {
     open = nav.classList.toggle("open");
   $("#menuToggle").setAttribute("aria-expanded", open);
 });
-window.addEventListener("resize", drawChart);
 setInterval(() => {
   connected() ? renderClock() : updateAuthClock();
 }, 1000);
 setInterval(refreshDashboard, 30000);
-connected() ? showDashboard() : showConnect();
+loginUser = sessionStorage.getItem("sunflowerUser");
+connected() ? showDashboard() : showLogin();
 
-// วาดใหม่เมื่อ Kanit โหลดเสร็จ
+// แจ้งหน้าอื่นวาดใหม่เมื่อ Kanit โหลดเสร็จ
 document.fonts.ready.then(() => {
-  drawChart();
   window.dispatchEvent(new Event("fontsready"));
 });

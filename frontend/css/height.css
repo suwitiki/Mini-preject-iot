@@ -76,6 +76,13 @@
   height: calc(100% - 32px);
   pointer-events: none;
 }
+/* เต็มจอ: SVG ทับเต็มกรอบ (ไม่มี padding แล้ว) */
+.camera-body:fullscreen #heightMarks,
+.camera-body.zoomed #heightMarks {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .camera-body.picking > img {
   cursor: crosshair;
   outline: 3px solid #ff3547;

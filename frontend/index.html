@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Green House</title>
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/figma-panels.css" />
-    <link rel="stylesheet" href="css/analytics.css" />
-    <link rel="stylesheet" href="css/height.css" />
-    <link rel="stylesheet" href="css/devices.css" />
-    <link rel="stylesheet" href="css/about.css" />
+    <link rel="stylesheet" href="css/style.css?v=2" />
+    <link rel="stylesheet" href="css/figma-panels.css?v=2" />
+    <link rel="stylesheet" href="css/analytics.css?v=2" />
+    <link rel="stylesheet" href="css/height.css?v=2" />
+    <link rel="stylesheet" href="css/devices.css?v=2" />
+    <link rel="stylesheet" href="css/about.css?v=2" />
   </head>
   <body class="auth-mode">
     <section class="connect-screen" id="connectScreen">
@@ -23,27 +23,21 @@
         >
       </header>
       <main class="connect-wrap">
-        <form class="connect-card" id="connectForm">
-          <span class="connect-logo brand-mark" aria-hidden="true">🌱</span>
+        <form class="connect-card" id="loginForm">
+          <span class="connect-logo brand-mark" aria-hidden="true">🔒</span>
           <h1>Green House</h1>
-          <p>Connect your device</p>
-          <label for="network">Wi-Fi Network</label>
-          <select id="network" size="4" required>
-            <option value="">เลือกเครือข่าย Wi-Fi</option>
-            <option>Sunflower-Home</option>
-            <option>Garden-5G</option>
-            <option>IoT-Lab</option>
-          </select>
-          <label for="password">Password</label>
+          <p>เข้าสู่ระบบก่อนใช้งาน</p>
+          <label for="loginUser">Username</label>
+          <input id="loginUser" autocomplete="username" required />
+          <label for="loginPass">Password</label>
           <input
-            id="password"
+            id="loginPass"
             type="password"
-            placeholder="กรอกรหัสผ่าน Wi-Fi"
+            autocomplete="current-password"
             required
-            minlength="4"
           />
           <p class="form-error" id="formError"></p>
-          <button class="connect-button" type="submit">CONNECT</button>
+          <button class="connect-button" type="submit">LOGIN</button>
         </form>
       </main>
     </section>
@@ -233,43 +227,20 @@
             </div>
           </article>
         </section>
-        <section class="panel chart-panel" id="dashboardMoisture">
-          <div class="soil-heading">
-            <img src="assets/graph.svg" alt="" />
-            <h3>SOIL MOISTURE</h3>
-          </div>
-          <div class="soil-body">
-            <div class="chart-wrap">
-              <canvas
-                id="moistureChart"
-                role="img"
-                aria-label="ตัวอย่างกราฟความชื้นดินย้อนหลัง 24 ชั่วโมง เส้นสีเหลืองคือความชื้น เส้นสีแดงคือเกณฑ์ 25 เปอร์เซ็นต์"
-              ></canvas>
-            </div>
-            <div class="chart-note">
-              <p>
-                Soil Moisture<br />The yellow line represents soil moisture.<br />The
-                red line indicates below the threshold.
-              </p>
-              <p>If Soil moisture is below 25%<br />Turn on the water pump.</p>
-            </div>
-          </div>
-        </section>
       </main>
     </section>
     <!-- Footer ส่วนกลาง แสดงทุกหน้า รวมถึงหน้า Connect -->
     <footer class="site-footer">SUNFLOWER IOT v1.4 Computer engineering project, RMUTL Chiang Mai </footer>
     <div class="toast" id="toast" role="status"></div>
-    <script src="js/api.js"></script>
-    <script src="js/analytics-data.js"></script>
-    <script src="js/dashboard-chart.js"></script>
-    <script src="js/app.js"></script>
-    <script src="js/devices.js"></script>
-    <script src="js/about.js"></script>
-    <script src="js/analytics.js"></script>
-    <script src="js/height.js"></script>
-    <script src="js/camera.js"></script>
+    <script src="js/api.js?v=2"></script>
+    <script src="js/analytics-data.js?v=2"></script>
+    <script src="js/app.js?v=2"></script>
+    <script src="js/devices.js?v=2"></script>
+    <script src="js/about.js?v=2"></script>
+    <script src="js/analytics.js?v=2"></script>
+    <script src="js/height.js?v=2"></script>
+    <script src="js/camera.js?v=2"></script>
     <!-- Router ต้องโหลดท้ายสุด หลังจากสร้างทุกหน้าครบ -->
-    <script src="js/router.js"></script>
+    <script src="js/router.js?v=2"></script>
   </body>
 </html>

@@ -108,30 +108,6 @@
 .manual-control .setting-toggle {
   min-width: 80px;
 }
-.change-network {
-  background: red;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  padding: 10px 24px;
-  align-self: center;
-  font-weight: 600;
-}
-/* Devices login */
-.connect-card.devices-login {
-  min-height: 0;
-  margin: 20px auto;
-}
-.devices-login > p {
-  margin: 12px 0 32px;
-}
-.devices-login label {
-  font-size: 16px;
-  margin-bottom: 8px;
-}
-.devices-login input {
-  margin-bottom: 20px;
-}
 .devices-user {
   display: flex;
   flex-wrap: wrap;

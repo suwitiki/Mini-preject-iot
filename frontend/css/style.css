@@ -137,7 +137,6 @@ img {
 }
 .connect-card {
   width: min(466px, 100%);
-  min-height: 747px;
   margin: auto;
   padding: 40px;
   border-radius: 6px;
@@ -158,35 +157,24 @@ img {
 .connect-card > p {
   text-align: center;
   color: var(--muted);
-  margin: 20px 0 64px;
+  margin: 16px 0 36px;
   font-size: 15px;
 }
 .connect-card label {
   display: block;
   color: var(--primary);
-  font-size: 20px;
-  margin-bottom: 16px;
+  font-size: 16px;
+  margin-bottom: 8px;
 }
-.connect-card select,
 .connect-card input {
   width: 100%;
+  height: 44px;
+  padding: 10px;
+  margin-bottom: 20px;
   border: 0;
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
-}
-.connect-card select {
-  height: 210px;
-  padding: 12px;
-  margin-bottom: 20px;
-  font-size: 15px;
-}
-.connect-card option {
-  padding: 8px;
-}
-.connect-card input {
-  height: 44px;
-  padding: 10px;
 }.connect-card .form-error {
   margin: 10px 0;
   min-height: 20px;
@@ -227,8 +215,7 @@ img {
   background: #fff;
 }
 .panel-title,
-.device-heading,
-.soil-heading {
+.device-heading {
   display: flex;
   align-items: center;
   gap: 24px;
@@ -239,13 +226,11 @@ img {
   font-size: 16px;
 }
 .panel-title img,
-.device-heading > img,
-.soil-heading > img {
+.device-heading > img {
   width: 24px;
   height: 24px;
 }
-.device-heading h3,
-.soil-heading h3 {
+.device-heading h3 {
   margin: 0;
   font-size: 16px;
 }
@@ -263,6 +248,62 @@ img {
   object-fit: cover;
   display: block;
   border-radius: 4px;
+  cursor: zoom-in;
+}
+/* LIVE CAMERA เต็มจอ: คลิกภาพเพื่อขยาย · .zoomed = สำรองเมื่อเบราว์เซอร์ไม่รองรับ Fullscreen API
+   แยกกฎ :fullscreen กับ .zoomed คนละบล็อก เบราว์เซอร์เก่าที่ไม่รู้จัก :fullscreen จะได้ไม่ทิ้งกฎ .zoomed ไปด้วย
+   ต้องเจาะจงถึง .camera-row เพราะ height.css ตั้ง .camera-row .camera-body { position: relative } ไว้ */
+.camera-body:fullscreen {
+  padding: 0;
+  background: #000;
+}
+.camera-row .camera-body.zoomed {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  z-index: 40;
+  padding: 0;
+  background: #000;
+}
+.camera-body:fullscreen > img {
+  object-fit: contain;
+  border-radius: 0;
+  cursor: zoom-out;
+}
+.camera-row .camera-body.zoomed > img {
+  object-fit: contain;
+  border-radius: 0;
+  cursor: zoom-out;
+}
+.camera-zoom-button {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: zoom-in;
+}
+.camera-fullscreen-exit {
+  display: none;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #000000a6;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+}
+.camera-body:fullscreen .camera-fullscreen-exit {
+  display: block;
+}
+.camera-row .camera-body.zoomed .camera-fullscreen-exit {
+  display: block;
 }
 .status-body {
   padding: 20px 60px;

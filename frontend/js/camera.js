@@ -44,6 +44,60 @@
     setTimeout(update, 15000);
   });
 
+  // คลิกภาพ = ดูเต็มจอ (ปุ่ม ✕ หรือ Esc เพื่อกลับ) ใช้ <img> ตัวเดิม สตรีมจึงไม่ถูกเปิดซ้ำ
+  // เบราว์เซอร์ที่ไม่รองรับ Fullscreen API (เช่น Safari บน iPhone) ใช้ class .zoomed คลุมทั้งจอแทน
+  const body = img.closest(".camera-body");
+  const exit = document.createElement("button");
+  exit.type = "button";
+  exit.className = "camera-fullscreen-exit";
+  exit.setAttribute("aria-label", "ออกจากโหมดเต็มจอ");
+  exit.textContent = "✕";
+  body.appendChild(exit);
+
+  const zoomed = () => document.fullscreenElement === body || body.classList.contains("zoomed");
+  // เต็มจอแสดงภาพแบบ contain เส้นวัดความสูงจึงต้องย่อแบบ meet ให้ทับภาพตรงกัน
+  const fitMarks = (on) =>
+    document
+      .getElementById("heightMarks")
+      ?.setAttribute("preserveAspectRatio", on ? "xMidYMid meet" : "xMidYMid slice");
+
+  function overlay(on) {
+    body.classList.toggle("zoomed", on);
+    document.body.style.overflow = on ? "hidden" : "";
+    fitMarks(on);
+  }
+  function openFullscreen() {
+    // กำลังคลิกจุดตั้งค่าวัดความสูงอยู่ = ปล่อยให้ height.js จัดการคลิกนั้น
+    if (body.classList.contains("picking")) return;
+    if (!body.requestFullscreen) return overlay(true);
+    body.requestFullscreen().then(() => fitMarks(true), () => overlay(true));
+  }
+  function closeFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else overlay(false);
+  }
+
+  // คลิกไอคอนกล้องบนหัวข้อ LIVE CAMERA = เปิดเต็มจอเช่นกัน (ห่อไอคอนเป็นปุ่มเพื่อให้กดด้วยคีย์บอร์ดได้)
+  const icon = document.querySelector(".camera-row .panel-title img");
+  if (icon) {
+    const iconButton = document.createElement("button");
+    iconButton.type = "button";
+    iconButton.className = "camera-zoom-button";
+    iconButton.setAttribute("aria-label", "ดูภาพกล้องเต็มจอ");
+    icon.replaceWith(iconButton);
+    iconButton.appendChild(icon);
+    iconButton.addEventListener("click", () => (zoomed() ? closeFullscreen() : openFullscreen()));
+  }
+
+  img.addEventListener("click", () => (zoomed() ? closeFullscreen() : openFullscreen()));
+  exit.addEventListener("click", closeFullscreen);
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) fitMarks(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && body.classList.contains("zoomed")) overlay(false);
+  });
+
   window.addEventListener("deviceschange", update);
   window.addEventListener("routechange", update);
   // เข้า/ออกหน้า Connect

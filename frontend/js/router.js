@@ -18,7 +18,6 @@ function route() {
   document.getElementById("mainNav").classList.remove("open");
   document.getElementById("menuToggle").setAttribute("aria-expanded", "false");
   window.scrollTo(0, 0);
-  if (target === "dashboard") drawChart();
   window.dispatchEvent(new CustomEvent("routechange", { detail: target }));
 }
 window.addEventListener("hashchange", route);
