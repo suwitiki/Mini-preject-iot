@@ -236,12 +236,11 @@ def measure(frame, cfg, background):
         result.update(message="ไม่พบวัตถุ", note="No object found")
         return result
 
-    if cfg["mode"] == "box":
-        # สิ่งของ = ชิ้นใหญ่สุดชิ้นเดียว ไม่ให้เงา / ขอบจอ / สายไฟที่ขยับนิดหน่อยดึงยอดขึ้นไป
-        kept = [max(kept, key=cv2.contourArea)]
-    else:
-        # ต้นอ่อนใบแยกกันเป็นหลายชิ้น จึงรวมทุกชิ้นที่ต่อถึงโคน แต่ตัดเศษที่ลอยอยู่เหนือต้นทิ้ง
-        kept = rooted_contours(kept, cfg.get("max_gap_ratio", DEFAULT_CONFIG["max_gap_ratio"]) * rh)
+    # ทั้งสองโหมดเก็บทุกชิ้นที่ไล่ต่อกันลงมาถึงโคน แล้วตัดเศษที่ลอยอยู่เหนือวัตถุทิ้ง
+    # (ต้นอ่อนใบแยกกันเป็นหลายชิ้นอยู่แล้ว ส่วนโหมด box วัตถุสีเข้มที่บางช่วงพาดฉากหลังสีเข้มพอกัน
+    # จะต่างจากฉากเปล่าไม่ถึง diff_threshold ตรงนั้น มาสก์เลยขาดเป็นสองท่อน — เดิมเลือกท่อนใหญ่สุด
+    # ท่อนเดียวจึงวัดได้แค่ครึ่งล่าง)
+    kept = rooted_contours(kept, cfg.get("max_gap_ratio", DEFAULT_CONFIG["max_gap_ratio"]) * rh)
     # เติมรูปร่างที่เก็บไว้กลับเป็นพิกเซลก่อน: จุดใน contour คือมุมที่ CHAIN_APPROX_SIMPLE เหลือไว้
     # เอามาหาเปอร์เซ็นไทล์ตรงๆ ไม่ได้ เพราะแต่ละจุดไม่ได้แทนพื้นที่เท่ากัน
     solid = np.zeros(mask.shape, np.uint8)
