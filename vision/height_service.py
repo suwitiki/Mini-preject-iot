@@ -508,6 +508,10 @@ class Vision:
                 if not (0 <= point[0] < w and 0 <= point[1] < h):
                     raise BadRequest(f"จุด {tuple(point)} อยู่นอกภาพ {w}x{h} — คลิกบนภาพสดอีกครั้ง")
         cfg.update(changes)
+        if changes.get("ruler"):
+            # ลากไม้บรรทัดใหม่ = ตั้งสเกลใหม่ทั้งอัน ค่าจริงเก่าที่ค้างอยู่ต้องทิ้ง ไม่งั้น cm_per_px()
+            # หยิบ samples ไปใช้ก่อนเสมอ ไม้บรรทัดที่เพิ่งลากจะไม่มีผลเลยโดยไม่มีอะไรบอก
+            cfg["samples"] = []
         with self.lock:
             interval_changed = cfg["interval_min"] != self.cfg["interval_min"]
             self.cfg = cfg
@@ -662,6 +666,20 @@ def validate_config(changes, cfg):
             if not isinstance(value, int) or not 1 <= value <= 255:
                 raise BadRequest("diff_threshold ต้องอยู่ระหว่าง 1–255")
             out[key] = value
+        elif key == "green":
+            # ช่วงสีต้องปรับตามแสงจริงหน้างาน (ต้นอ่อนซีดกับวงกบไม้สีใกล้กันมาก) เลยต้องแก้ได้
+            # จากเว็บ ไม่ใช่ต้องแก้ config.json แล้วปิดเปิดบริการใหม่ทุกครั้ง
+            if not isinstance(value, dict):
+                raise BadRequest("green ต้องเป็น {h_low, h_high, s_min, v_min}")
+            out[key] = dict(cfg["green"])
+            for name, limit in (("h_low", 179), ("h_high", 179), ("s_min", 255), ("v_min", 255)):
+                if name not in value:
+                    continue
+                if not isinstance(value[name], int) or not 0 <= value[name] <= limit:
+                    raise BadRequest(f"{name} ต้องเป็นจำนวนเต็ม 0–{limit}")
+                out[key][name] = value[name]
+            if out[key]["h_low"] >= out[key]["h_high"]:
+                raise BadRequest("h_low ต้องน้อยกว่า h_high")
         elif key == "top_percentile":
             if not isinstance(value, (int, float)) or not 0 <= value <= 20:
                 raise BadRequest("top_percentile ต้องอยู่ระหว่าง 0–20")
