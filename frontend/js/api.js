@@ -1,31 +1,59 @@
-// API ของ Garden-Dataset ที่รันด้วย Docker (PHP ที่ port 8080)
-// เปลี่ยน URL ได้ก่อนโหลดไฟล์นี้ด้วย window.GARDEN_API_URL
 window.Api = (() => {
-  const baseUrl = (window.GARDEN_API_URL || "http://localhost:8080").replace(/\/$/, "");
+  const baseUrl = "http://localhost:8082/api";
 
   async function request(method, path, body) {
-    const init = { method, headers: { Accept: "application/json" } };
+    const init = {
+      method,
+      headers: {
+        Accept: "application/json",
+      },
+    };
+
     if (body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
     }
+
+    const cleanPath = path.replace(/^\/+/, "");
+    const url = `${baseUrl}/${cleanPath}`;
+
+    console.log("[API REQUEST]", method, url);
+
     let response;
+
     try {
-      // ฝั่ง PHP ใช้ชื่อไฟล์ตาม endpoint เช่น latest.php และ settings.php
-      const [route, query = ""] = path.split("?", 2);
-      response = await fetch(
-        baseUrl + "/" + encodeURIComponent(route) + ".php" + (query ? "?" + query : ""),
-        init,
-      );
-    } catch {
+       response = await fetch(url, {
+    ...init,
+    cache: "no-store",
+  });
+    } catch (error) {
+      console.error("[API FETCH ERROR]", error);
       throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
     }
-    const data = await response.json().catch(() => ({}));
+
+    console.log("[API STATUS]", response.status);
+
+    const text = await response.text();
+
+    console.log("[API RESPONSE]", text);
+
+    let data = {};
+
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (error) {
+      console.error("[API JSON ERROR]", error);
+      throw new Error("เซิร์ฟเวอร์ส่งข้อมูลไม่ใช่ JSON");
+    }
+
     if (!response.ok) {
-      const error = new Error(data.error || "HTTP " + response.status);
+      const error = new Error(
+        data.error || "HTTP " + response.status
+      );
       error.status = response.status;
       throw error;
     }
+
     return data;
   }
 
