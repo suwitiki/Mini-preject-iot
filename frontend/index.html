@@ -68,7 +68,7 @@
       </header>
       <main class="dashboard" id="dashboard">
         <!-- Dashboard / แถวบน: ภาพตัวอย่างกล้องและสถานะจาก deviceState -->
-        <section class="two-column camera-row">
+        <section class="three-column camera-row">
           <article class="panel">
             <h2 class="panel-title">
               <img src="assets/camera.svg" alt="" />LIVE CAMERA
@@ -89,81 +89,45 @@
             <div class="status-body">
               <p>Connecting to Wi-Fi…<br />Wi-Fi connected successfully.</p>
               <p>
-                Plant condition is good<br />Growth: Good<br />Water: Normal<br />Light:
-                Good<br /><span id="statusDevices"></span>
+                Plant condition is good<br />Growth: Good<br />Water:
+                Normal<br />Light: Good<br /><span id="statusDevices"></span>
               </p>
+            </div>
+          </article>
+          <!-- การ์ดแยกสำหรับข้อมูลที่ AI วิเคราะห์ -->
+          <article class="panel ai-panel">
+            <h2 class="panel-title">
+              <img src="assets/graph.svg" alt="" />AI ANALYSIS
+            </h2>
+            <div class="ai-body">
+              <p class="ai-text" id="aiInsight">ยังไม่มีข้อมูลจาก AI</p>
+              <button type="button" class="ai-button" id="aiRunButton">
+                🤖 วิเคราะห์ด้วย AI
+              </button>
             </div>
           </article>
         </section>
         <section class="two-column">
           <article class="panel plant-panel">
-            <div
-              class="plant-tabs"
-              role="tablist"
-              aria-label="Plant monitoring"
-            >
-              <button
-                type="button"
-                id="plantTab"
-                role="tab"
-                aria-selected="true"
-                aria-controls="plantStatusPanel"
-              >
-                Plant Status
-              </button>
-              <button
-                type="button"
-                id="sensorsTab"
-                role="tab"
-                aria-selected="false"
-                aria-controls="sensorsPanel"
-                tabindex="-1"
-              >
-                Environmental Sensors
-              </button>
-            </div>
-            <div
-              id="plantStatusPanel"
-              class="plant-emojis"
-              role="tabpanel"
-              aria-labelledby="plantTab"
-            >
-              <span
-                class="plant-emoji muted-emoji"
-                role="img"
-                aria-label="บาดเจ็บ"
-                >🤕</span
-              >
-              <span
-                class="plant-emoji muted-emoji"
-                role="img"
-                aria-label="สุขภาพดี"
-                >😊</span
-              >
-              <span class="plant-emoji" role="img" aria-label="สดชื่น">😘</span>
-            </div>
-            <div
-              id="sensorsPanel"
-              class="sensor-readings"
-              role="tabpanel"
-              aria-labelledby="sensorsTab"
-              hidden
-            >
+            <h2 class="panel-title">
+              <img src="assets/graph.svg" alt="" />ENVIRONMENTAL SENSORS
+            </h2>
+            <div id="sensorsPanel" class="sensor-readings">
               <div>
                 <span class="sensor-emoji" aria-hidden="true">🌡️</span
                 ><strong id="sensorTemp"></strong><span>Temp</span>
-              </div>
-              <div>
-                <span class="sensor-emoji" aria-hidden="true">💧</span
-                ><strong id="sensorHumidity"></strong><span>Humidity</span>
               </div>
               <div>
                 <span class="sensor-emoji" aria-hidden="true">🌱</span
                 ><strong id="sensorSoil"></strong><span>Soil Moisture</span>
               </div>
               <div>
-                <span class="sensor-emoji" aria-hidden="true">🌞</span
-                ><strong id="sensorLight"></strong><span>Sunshine</span>
+                <span class="sensor-emoji" aria-hidden="true">📏</span
+                ><strong id="sensorHeight">--</strong><span>Height</span>
+              </div>
+              <div>
+                <span class="sensor-emoji" aria-hidden="true">📅</span
+                ><strong id="sensorDay">--</strong><span>Day</span>
               </div>
             </div>
           </article>

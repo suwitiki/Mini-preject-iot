@@ -74,6 +74,9 @@ DEFAULT_CONFIG = {
     "min_area_ratio": 0.005,
     # ยอดวัตถุ = เส้นที่มีพิกเซลอยู่เหนือมันกี่ % (ไม่ใช่พิกเซลสูงสุดจุดเดียว) ยิ่งมากยิ่งนิ่งแต่วัดได้เตี้ยลง
     "top_percentile": 0.5,
+    # ความสูงของทั้งกลุ่ม: ไล่ดูยอดทีละคอลัมน์ในภาพ แล้วเอาเปอร์เซ็นไทล์นี้ของความสูงทุกคอลัมน์
+    # 50 = ค่ากลาง (ต้นทั่วไปในถาด) · 100 = ต้นที่สูงสุด · 75 = ค่อนข้างสูงแต่ไม่โดนต้นโดดดึง
+    "height_percentile": 50,
     # โหมด plant: ก้อนที่ลอยห่างจากต้นเกินสัดส่วนนี้ของความสูงกรอบ ไม่นับเป็นส่วนของต้น
     "max_gap_ratio": 0.05,
     # แคป + บันทึกอัตโนมัติทุกกี่นาที (0 = ปิด)
@@ -200,6 +203,19 @@ def edge_rows(mask, percentile):
     return top, max(top, bottom)
 
 
+def canopy_top(mask, percentile):
+    """แถวยอดของทั้งกลุ่มใน mask หรือ None เมื่อไม่มีพิกเซลเลย
+
+    ยอดแบบ edge_rows คือยอดของต้นที่สูงที่สุดต้นเดียว ถาดที่มีหลายต้นเลยได้ค่าของต้นโดดเสมอ
+    ที่นี่หายอดของแต่ละคอลัมน์ (แถวแรกที่มีพิกเซล) แล้วเอาเปอร์เซ็นไทล์ของความสูง:
+    percentile% ของคอลัมน์ที่มีต้นอยู่จะเตี้ยกว่าหรือเท่ากับเส้นที่ได้"""
+    cols = mask.any(axis=0)
+    if not cols.any():
+        return None
+    tops = mask[:, cols].argmax(axis=0)  # แถวแรกที่ไม่เป็นศูนย์ของแต่ละคอลัมน์ (เลขน้อย = สูง)
+    return int(round(np.percentile(tops, 100 - percentile)))
+
+
 def roi_rect(cfg, w, h):
     if not cfg["roi"]:
         return 0, 0, w, h
@@ -249,7 +265,8 @@ def measure(frame, cfg, background):
     if edges is None:
         result.update(message="ไม่พบวัตถุ", note="No object found")
         return result
-    top = edges[0] + ry
+    top = canopy_top(solid, cfg.get("height_percentile", DEFAULT_CONFIG["height_percentile"]))
+    top = min(max(top, edges[0]), edges[1]) + ry
     bottom = cfg["baseline_y"] if cfg["baseline_y"] is not None else edges[1] + ry
     result.update(top=top, bottom=bottom, contours=kept)
     if bottom > top:
@@ -683,6 +700,10 @@ def validate_config(changes, cfg):
         elif key == "top_percentile":
             if not isinstance(value, (int, float)) or not 0 <= value <= 20:
                 raise BadRequest("top_percentile ต้องอยู่ระหว่าง 0–20")
+            out[key] = float(value)
+        elif key == "height_percentile":
+            if not isinstance(value, (int, float)) or not 1 <= value <= 100:
+                raise BadRequest("height_percentile ต้องอยู่ระหว่าง 1–100")
             out[key] = float(value)
         elif key == "max_gap_ratio":
             if not isinstance(value, (int, float)) or not 0 <= value <= 1:

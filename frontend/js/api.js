@@ -1,5 +1,5 @@
 window.Api = (() => {
-  const baseUrl = "http://localhost:8082/api";
+  const baseUrl = "/api";
 
   async function request(method, path, body) {
     const init = {

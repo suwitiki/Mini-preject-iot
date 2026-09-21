@@ -80,9 +80,7 @@ function renderSensors(reading) {
   const show = (id, value, unit) =>
     ($(id).textContent = reading ? value + unit : "--");
   show("#sensorTemp", reading?.temperature, "°C");
-  show("#sensorHumidity", reading?.humidity, "%");
   show("#sensorSoil", reading?.soilMoisture, "%");
-  show("#sensorLight", reading?.light, "%");
   $("#sensorsPanel").title = reading
     ? "อัปเดตล่าสุด " + new Date(reading.timestamp).toLocaleString("th-TH")
     : "ยังไม่มีข้อมูลจากบอร์ด";
@@ -187,35 +185,35 @@ document.querySelectorAll("[data-device]").forEach((button) =>
   }),
 );
 
-// แท็บสถานะต้นไม้
-const plantTabs = Array.from(
-  document.querySelectorAll('.plant-tabs [role="tab"]'),
-);
-function selectPlantTab(selected) {
-  plantTabs.forEach((tab) => {
-    const active = tab === selected;
-    tab.setAttribute("aria-selected", String(active));
-    tab.tabIndex = active ? 0 : -1;
-    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
-  });
+// ช่อง Height / Day ของแผง ENVIRONMENTAL SENSORS (ยังไม่ต่อข้อมูล เรียกเมื่อมีค่า)
+function setPlantHeight(cm) {
+  $("#sensorHeight").textContent =
+    cm === null || cm === undefined ? "--" : Number(cm).toFixed(1) + " cm";
+}
+function setPlantDay(day) {
+  $("#sensorDay").textContent =
+    day === null || day === undefined ? "--" : "Day " + day;
 }
 
-plantTabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => selectPlantTab(tab));
-  tab.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const next =
-      plantTabs[
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? plantTabs.length - 1
-            : (index + 1) % plantTabs.length
-      ];
-    selectPlantTab(next);
-    next.focus();
-  });
+// ---------- การ์ด AI ANALYSIS ----------
+// ข้อความผลวิเคราะห์ (ขึ้นบรรทัดใหม่ด้วย backslash-n)
+function setAiInsight(text) {
+  $("#aiInsight").textContent = text || "ยังไม่มีข้อมูลจาก AI";
+}
+// ปุ่มสั่ง AI: ใส่การทำงานจริงในฟังก์ชันนี้ทีหลัง
+async function runAiAnalysis() {
+  toast("ยังไม่ได้ต่อระบบ AI");
+}
+$("#aiRunButton").addEventListener("click", async () => {
+  const button = $("#aiRunButton");
+  button.disabled = true;
+  try {
+    await runAiAnalysis();
+  } catch (error) {
+    toast("วิเคราะห์ไม่สำเร็จ: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $("#menuToggle").addEventListener("click", () => {

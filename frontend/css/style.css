@@ -207,6 +207,28 @@ img {
   gap: 20px;
   margin-bottom: 20px;
 }
+/* แถวกล้อง: LIVE CAMERA | STATUS | AI ANALYSIS */
+.three-column {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+@media (max-width: 1024px) {
+  .three-column {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* การ์ดแคบลงเพราะมี 3 ใบต่อแถว หัวการ์ดจึงบีบระยะให้พอดี */
+.three-column .panel-title {
+  gap: 12px;
+  padding: 14px 18px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.three-column .camera-body {
+  padding: 16px;
+}
 .panel {
   min-width: 0;
   border-radius: 6px;
@@ -306,12 +328,46 @@ img {
   display: block;
 }
 .status-body {
-  padding: 20px 60px;
+  padding: 20px 28px;
   font-size: 12px;
   line-height: 1.5;
 }
 .status-body p {
   margin: 0 0 32px;
+}
+/* การ์ด AI ANALYSIS (การ์ดที่ 3 ของแถวกล้อง) */
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+}
+.ai-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ai-text {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--muted);
+}
+.ai-button {
+  margin-top: auto;
+  border: 0;
+  border-radius: 5px;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 9px 18px;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.ai-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 /* Footer และแจ้งเตือน */
 .site-footer {
@@ -408,10 +464,12 @@ img {
     width: calc(100% - 32px);
     margin: 24px auto 48px;
   }
-  .two-column {
+  .two-column,
+  .three-column {
     grid-template-columns: 1fr;
   }
-  .status-body {
+  .status-body,
+  .ai-body {
     padding: 24px;
   }
   .connect-card {
