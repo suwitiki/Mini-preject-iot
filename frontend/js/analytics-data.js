@@ -13,7 +13,8 @@ window.AnalyticsData = (() => {
     data.readings.forEach((row) => {
       if (
         !Number.isFinite(Date.parse(row.timestamp)) ||
-        keys.some((key) => !Number.isFinite(row[key]))
+        // null = ฐานข้อมูลไม่มีค่านี้ (เช่น humidity / light) กราฟจะข้ามไปเอง
+        keys.some((key) => row[key] !== null && !Number.isFinite(row[key]))
       )
         throw new Error("ข้อมูลเซนเซอร์ไม่ครบหรือเวลาไม่ถูกต้อง");
     });

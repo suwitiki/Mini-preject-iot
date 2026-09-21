@@ -16,7 +16,7 @@
 
       <div class="analysis-body">
 
-        <div class="analysis-controls" aria-label="ช่วงเวลาวิเคราะห์">
+        <div class="analysis-controls" data-card="soil" aria-label="ช่วงเวลาวิเคราะห์ความชื้นดิน">
           <button type="button" data-days="1" aria-pressed="true">
             24 Hours
           </button>
@@ -46,84 +46,37 @@
 
     <section class="analysis-card">
 
-      <h2>${icon} Environmental Analysis</h2>
+      <h2>${icon} TEMPERATURE ANALYSIS</h2>
 
       <div class="analysis-body">
 
-        <div class="analysis-controls" aria-label="เซนเซอร์">
-
-          <button
-            type="button"
-            data-metric="temperature"
-            aria-pressed="true"
-          >
-            Temperature
+        <div class="analysis-controls" data-card="temp" aria-label="ช่วงเวลาวิเคราะห์อุณหภูมิ">
+          <button type="button" data-days="1" aria-pressed="true">
+            24 Hours
           </button>
 
-          <button
-            type="button"
-            data-metric="humidity"
-            aria-pressed="false"
-          >
-            Air Humidity
+          <button type="button" data-days="3" aria-pressed="false">
+            3 Days
           </button>
 
-          <button
-            type="button"
-            data-metric="soilMoisture"
-            aria-pressed="false"
-          >
-            Soil Moisture
+          <button type="button" data-days="7" aria-pressed="false">
+            7 Days
           </button>
-
-          <button
-            type="button"
-            data-metric="light"
-            aria-pressed="false"
-          >
-            Light
-          </button>
-
         </div>
 
         <div class="analysis-plot">
 
           <canvas
-            id="environmentAnalysis"
+            id="temperatureAnalysis"
             role="img"
-            aria-label="กราฟวิเคราะห์เซนเซอร์"
+            aria-label="กราฟวิเคราะห์อุณหภูมิ"
           ></canvas>
 
-          <div class="analysis-stats" id="environmentStats"></div>
+          <div class="analysis-stats" id="temperatureStats"></div>
 
         </div>
 
       </div>
-    </section>
-
-
-    <section class="analysis-card">
-
-      <h2>${icon} Automation History</h2>
-
-      <div class="analysis-history">
-
-        <table>
-
-          <thead>
-            <tr>
-              <th scope="col">Time</th>
-              <th scope="col">Event</th>
-              <th scope="col">Device</th>
-            </tr>
-          </thead>
-
-          <tbody id="automationRows"></tbody>
-
-        </table>
-
-      </div>
-
     </section>
   `;
 
@@ -131,10 +84,25 @@
   document.getElementById("dashboardShell").appendChild(page);
 
 
-  let days = 1;
-  let metric = "temperature";
-  let data = null;
-  let controller = null;
+  // แต่ละการ์ดเลือกช่วงเวลาและโหลดข้อมูลของตัวเอง
+  const cards = {
+    soil: {
+      key: "soilMoisture",
+      canvas: "soilAnalysis",
+      stats: "soilStats",
+      days: 1,
+      data: null,
+      controller: null,
+    },
+    temp: {
+      key: "temperature",
+      canvas: "temperatureAnalysis",
+      stats: "temperatureStats",
+      days: 1,
+      data: null,
+      controller: null,
+    },
+  };
 
 
   const find = (id) => document.getElementById(id);
@@ -176,9 +144,11 @@
   // STATISTICS
   // =========================================================
 
-  function stats(id, key) {
+  function stats(card) {
 
-    const box = find(id);
+    const { data, key } = card;
+
+    const box = find(card.stats);
 
     box.replaceChildren();
 
@@ -273,9 +243,11 @@
   // GRAPH
   // =========================================================
 
-  function plot(id, key) {
+  function plot(card) {
 
-    const canvas = find(id);
+    const { data, days, key } = card;
+
+    const canvas = find(card.canvas);
 
     const ctx = canvas.getContext("2d");
 
@@ -513,78 +485,63 @@
 
 
     // =======================================================
-    // SOIL MOISTURE THRESHOLD
-    // =======================================================
-
-    if (
-      key === "soilMoisture" &&
-      deviceState?.threshold != null
-    ) {
-
-      const threshold =
-        Number(deviceState.threshold);
-
-
-      if (
-        threshold >= min &&
-        threshold <= max
-      ) {
-
-        ctx.setLineDash([3, 3]);
-
-        ctx.strokeStyle = "#ff3547";
-
-        ctx.lineWidth = 0.7;
-
-        ctx.beginPath();
-
-        ctx.moveTo(
-          left,
-          y(threshold)
-        );
-
-        ctx.lineTo(
-          right,
-          y(threshold)
-        );
-
-        ctx.stroke();
-
-        ctx.setLineDash([]);
-      }
-    }
-
-
-    // =======================================================
     // SENSOR LINE
     // =======================================================
 
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = "#ffbb00";
+    // เส้น + พื้นไล่สีใต้เส้น: Soil Moisture สีฟ้า, อุณหภูมิสีส้ม
+    const rgb =
+      key === "soilMoisture" ? "30, 136, 229" : "251, 140, 0";
+
+    const color = `rgb(${rgb})`;
+
+    const tracePath = () => {
+
+      ctx.beginPath();
+
+      rows.forEach((row, index) => {
+
+        const px = x(row.timestamp);
+
+        const py = y(Number(row[key]));
+
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+    };
+
+
+    tracePath();
+
+
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+
+    fill.addColorStop(0, `rgba(${rgb}, 0.25)`);
+
+    fill.addColorStop(1, `rgba(${rgb}, 0)`);
+
+    ctx.save();
+
+    ctx.lineTo(x(rows[rows.length - 1].timestamp), bottom);
+
+    ctx.lineTo(x(rows[0].timestamp), bottom);
+
+    ctx.closePath();
+
+    ctx.fillStyle = fill;
+
+    ctx.fill();
+
+    ctx.restore();
+
+    // วาดเส้นใหม่อีกรอบ (path เดิมถูกปิดเป็นพื้นที่ไปแล้ว)
+    tracePath();
+
+
+    ctx.strokeStyle = color;
 
     ctx.lineWidth = 2;
-
-    ctx.beginPath();
-
-
-    rows.forEach((row, index) => {
-
-      const px = x(row.timestamp);
-
-      const py = y(Number(row[key]));
-
-
-      if (index === 0) {
-
-        ctx.moveTo(px, py);
-
-      } else {
-
-        ctx.lineTo(px, py);
-      }
-    });
-
 
     ctx.stroke();
 
@@ -605,7 +562,7 @@
         Math.PI * 2
       );
 
-      ctx.fillStyle = "#f7ca39";
+      ctx.fillStyle = color;
 
       ctx.fill();
     }
@@ -621,9 +578,20 @@
     ctx.font = "10px Kanit";
 
 
+    // ระยะห่างขั้นต่ำระหว่าง label (px) กันตัวหนังสือทับกัน
+    const minLabelGap = 50;
+
+    const pxPerMs =
+      (right - left) / (end - start || 1);
+
+    // offset ของ timezone เครื่อง เพื่อให้ปัดตรงหลักเวลาท้องถิ่น
+    const tzOffset =
+      new Date(start).getTimezoneOffset() * 60 * 1000;
+
+
     // =======================================================
     // 24 HOURS
-    // แสดงทุก 10 นาที
+    // เลือกช่วง label อัตโนมัติตามความกว้างกราฟ
     // =======================================================
 
     if (days === 1) {
@@ -631,11 +599,21 @@
       const startTime = start;
       const endTime = end;
 
-      const interval = 10 * 60 * 1000; // 10 นาที
+      const minute = 60 * 1000;
 
-      // ปัดเวลาเริ่มต้นลงให้ตรงหลัก 10 นาที
+      const steps = [
+        10, 15, 30, 60, 120, 180, 360, 720,
+      ].map((m) => m * minute);
+
+      const interval =
+        steps.find((s) => s * pxPerMs >= minLabelGap) ||
+        steps[steps.length - 1];
+
+      // ปัดเวลาเริ่มต้นขึ้นให้ตรงหลักของ interval (เวลาท้องถิ่น)
       const firstTime =
-        Math.ceil(startTime / interval) * interval;
+        Math.ceil((startTime - tzOffset) / interval) *
+          interval +
+        tzOffset;
 
       for (
         let time = firstTime;
@@ -682,8 +660,15 @@
 
     } else {
 
-      const oneDay =
+      const dayMs =
         24 * 60 * 60 * 1000;
+
+      // ข้ามวันถ้าจอแคบจน label ชนกัน
+      const oneDay =
+        Math.max(
+          1,
+          Math.ceil(minLabelGap / (dayMs * pxPerMs))
+        ) * dayMs;
 
       // เริ่มจากวันแรกของข้อมูล
       const firstDate =
@@ -738,95 +723,36 @@
   // RENDER
   // =========================================================
 
-  function render() {
+  function render(card) {
 
-    plot(
-      "soilAnalysis",
-      "soilMoisture"
-    );
+    plot(card);
 
-    plot(
-      "environmentAnalysis",
-      metric
-    );
-
-
-    stats(
-      "soilStats",
-      "soilMoisture"
-    );
-
-    stats(
-      "environmentStats",
-      metric
-    );
-
-
-
-    // =======================================================
-    // AUTOMATION HISTORY
-    // =======================================================
-
-    const tbody = find("automationRows");
-
-    tbody.replaceChildren();
-
-
-    if (!data?.events?.length) {
-
-      const row = tbody.insertRow();
-
-      const cell = row.insertCell();
-
-      cell.colSpan = 3;
-
-      cell.textContent =
-        "ไม่มีประวัติในช่วงเวลานี้";
-
-      return;
-    }
-
-
-    data.events.forEach((event) => {
-
-      const row = tbody.insertRow();
-
-
-      [
-        dateLabel(event.timestamp),
-
-        event.event,
-
-        event.device +
-          " " +
-          event.action,
-
-      ].forEach((text) => {
-
-        row.insertCell().textContent = text;
-      });
-    });
+    stats(card);
   }
+
+
+  const renderAll = () =>
+    Object.values(cards).forEach(render);
 
 
   // =========================================================
   // LOAD DATA
   // =========================================================
 
-  async function refresh() {
+  async function refresh(card) {
 
-    controller?.abort();
+    card.controller?.abort();
 
-    controller =
+    card.controller =
       new AbortController();
 
 
-    const active = controller;
+    const active = card.controller;
 
 
-    data = null;
+    card.data = null;
 
-    render();
+    render(card);
 
 
     page.setAttribute(
@@ -843,20 +769,20 @@
 
       const result =
         await window.AnalyticsData.load(
-          days,
+          card.days,
           active.signal
         );
 
 
-      if (active !== controller) {
+      if (active !== card.controller) {
         return;
       }
 
 
-      data = result;
+      card.data = result;
 
 
-      render();
+      render(card);
 
 
       find("analysisMessage").textContent =
@@ -869,7 +795,7 @@
     } catch (error) {
 
       if (
-        active !== controller ||
+        active !== card.controller ||
         error.name === "AbortError"
       ) {
         return;
@@ -892,7 +818,7 @@
 
       retry.addEventListener(
         "click",
-        refresh
+        () => refresh(card)
       );
 
 
@@ -902,7 +828,7 @@
 
     } finally {
 
-      if (active === controller) {
+      if (active === card.controller) {
 
         page.setAttribute(
           "aria-busy",
@@ -914,24 +840,30 @@
 
 
   // =========================================================
-  // DAYS BUTTON
+  // DAYS BUTTON (แยกตามการ์ด)
   // =========================================================
 
   page
-    .querySelectorAll("[data-days]")
-    .forEach((button) => {
+    .querySelectorAll("[data-card]")
+    .forEach((group) => {
 
-      button.addEventListener(
-        "click",
-        () => {
+      const card = cards[group.dataset.card];
 
-          days =
-            Number(button.dataset.days);
+      const buttons =
+        group.querySelectorAll("[data-days]");
 
 
-          page
-            .querySelectorAll("[data-days]")
-            .forEach((b) => {
+      buttons.forEach((button) => {
+
+        button.addEventListener(
+          "click",
+          () => {
+
+            card.days =
+              Number(button.dataset.days);
+
+
+            buttons.forEach((b) => {
 
               b.setAttribute(
                 "aria-pressed",
@@ -940,42 +872,10 @@
             });
 
 
-          refresh();
-        }
-      );
-    });
-
-
-  // =========================================================
-  // SENSOR BUTTON
-  // =========================================================
-
-  page
-    .querySelectorAll("[data-metric]")
-    .forEach((button) => {
-
-      button.addEventListener(
-        "click",
-        () => {
-
-          metric =
-            button.dataset.metric;
-
-
-          page
-            .querySelectorAll("[data-metric]")
-            .forEach((b) => {
-
-              b.setAttribute(
-                "aria-pressed",
-                String(b === button)
-              );
-            });
-
-
-          render();
-        }
-      );
+            refresh(card);
+          }
+        );
+      });
     });
 
 
@@ -991,14 +891,17 @@
         event.detail === "analytics"
       ) {
 
-        if (data) {
+        Object.values(cards).forEach((card) => {
 
-          render();
+          if (card.data) {
 
-        } else {
+            render(card);
 
-          refresh();
-        }
+          } else {
+
+            refresh(card);
+          }
+        });
       }
     }
   );
@@ -1014,7 +917,7 @@
 
       if (!page.hidden) {
 
-        render();
+        renderAll();
       }
     }
   );
@@ -1030,7 +933,7 @@
 
       if (!page.hidden) {
 
-        render();
+        renderAll();
       }
     }
   );

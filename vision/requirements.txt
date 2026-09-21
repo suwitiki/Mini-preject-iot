@@ -1,2 +1,7 @@
 opencv-python>=4.8
 numpy
+# AI ทำนายการเติบโต (GET /predict)
+scikit-learn
+joblib
+pandas
+pymysql

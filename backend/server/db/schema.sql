@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS device_settings (
   grow_light BOOLEAN NOT NULL DEFAULT TRUE,
   water_pump BOOLEAN NOT NULL DEFAULT FALSE,
   camera BOOLEAN NOT NULL DEFAULT TRUE,
+  -- ปิด webcam อัตโนมัติหลังเปิดครบกี่นาที (0 = ไม่ปิดเอง) · camera_off_at = เวลาที่จะปิด
+  camera_off_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  camera_off_at DATETIME NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_settings_device FOREIGN KEY (device_id) REFERENCES devices (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

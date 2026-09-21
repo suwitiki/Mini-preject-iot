@@ -12,7 +12,6 @@
     '</span><span class="control-label">ON</span></button>';
 
     page.innerHTML = `
-    <div class="devices-user"><span id="devicesUser"></span><button type="button" class="devices-logout" id="devicesLogout">LOGOUT</button></div>
     <!-- ทุกปุ่มอ่าน/เขียน deviceState แล้วบันทึกผ่าน PATCH api/settings -->
     <div class="settings-grid">
       <section class="settings-card">
@@ -48,8 +47,12 @@
         <div class="settings-body"><div class="setting-row"><strong>Camera</strong><strong>Status</strong></div><div class="setting-row"><span>Camera ON/OFF</span>${toggle("camera", "Camera")}</div></div>
       </section>
       <section class="settings-card">
-        <h2><img src="assets/wifi.svg" alt="">Wi-Fi Network</h2>
-        <div class="settings-body"><div class="setting-row"><strong>Wi-Fi Network</strong><strong>Status</strong></div><div class="setting-row"><span id="deviceNetwork"></span><output>CONNECTED</output></div></div>
+        <h2><span aria-hidden="true">🔒</span>Login</h2>
+        <div class="settings-body">
+          <div class="setting-row"><strong>User</strong><strong>Status</strong></div>
+          <div class="setting-row"><span id="devicesUser"></span><output id="devicesLoginStatus"></output></div>
+          <div class="setting-row"><span>ออกจากระบบ</span><button type="button" class="devices-logout" id="devicesLogout">LOGOUT</button></div>
+        </div>
       </section>
     </div>`;
   document.getElementById("dashboardShell").appendChild(page);
@@ -87,7 +90,6 @@
       deviceState.mode.toUpperCase();
     document.getElementById("pumpMode").textContent =
       deviceState.mode.toUpperCase();
-    document.getElementById("deviceNetwork").textContent = "เครือข่ายที่เชื่อมต่อ";
 
     // ค่าที่โหลดจากเซิร์ฟเวอร์ (ไม่ทับช่องที่ผู้ใช้กำลังพิมพ์)
     inputs.forEach(([id, key]) => {
@@ -130,11 +132,10 @@
       toast(Api.demo ? "บันทึกการตั้งค่าในโหมดจำลองแล้ว" : "บันทึกการตั้งค่าแล้ว");
     });
   });
-  // ผู้ใช้ที่ login อยู่ (login ที่หน้าแรก) · LOGOUT = ออกจากระบบทั้งเว็บ กลับไปหน้า Login
+  // การ์ด Login: ผู้ใช้ที่ login อยู่ (login ที่หน้าแรก) · LOGOUT = ออกจากระบบทั้งเว็บ กลับไปหน้า Login
   function renderAuth() {
-    document.getElementById("devicesUser").textContent = loginUser
-      ? "เข้าสู่ระบบเป็น " + loginUser
-      : "";
+    document.getElementById("devicesUser").textContent = loginUser || "-";
+    document.getElementById("devicesLoginStatus").textContent = loginUser ? "LOGGED IN" : "LOGGED OUT";
   }
   document.getElementById("devicesLogout").addEventListener("click", logout);
 

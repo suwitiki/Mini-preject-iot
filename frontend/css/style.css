@@ -335,6 +335,18 @@ img {
 .status-body p {
   margin: 0 0 32px;
 }
+/* ปุ่มในหัวการ์ด (START / วิเคราะห์ด้วย AI) ชิดขวาข้างชื่อการ์ด */
+.panel-title .title-button {
+  margin: 0 0 0 auto;
+  padding: 6px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.status-body .grow-day {
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: var(--primary);
+}
 /* การ์ด AI ANALYSIS (การ์ดที่ 3 ของแถวกล้อง) */
 .ai-panel {
   display: flex;
@@ -347,8 +359,8 @@ img {
   align-items: flex-start;
   gap: 16px;
   padding: 20px 24px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.75;
 }
 .ai-text {
   margin: 0;

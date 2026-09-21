@@ -108,16 +108,6 @@
 .manual-control .setting-toggle {
   min-width: 80px;
 }
-.devices-user {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-  font-size: 14px;
-  color: var(--muted);
-}
 .devices-logout {
   border: 1px solid var(--border);
   border-radius: 6px;

@@ -1,0 +1,5 @@
+# ไลบรารีของโฟลเดอร์ Ai (train_poly.py / predict_poly.py)
+scikit-learn
+joblib
+pandas
+pymysql

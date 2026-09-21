@@ -16,7 +16,7 @@
         </div>
         <div class="analysis-plot"><canvas id="heightChart" role="img" aria-label="กราฟความสูงย้อนหลัง"></canvas><div class="analysis-stats" id="heightStats"></div></div>
         <div class="height-actions">
-          <button type="button" class="height-button" id="heightCapture">📷 แคปภาพ + วัดตอนนี้</button>
+          <h3 class="height-label">📷 ประวัติการแคปภาพ</h3>
           <span class="height-note" id="heightNote" role="status"></span>
         </div>
         <div class="height-gallery" id="heightGallery"></div>
@@ -41,7 +41,7 @@
   setupPanel.id = "heightSetup";
   setupPanel.hidden = true;
   setupPanel.innerHTML = `
-    <h2 class="panel-title">${icon}HEIGHT SETUP</h2>
+    <h2 class="panel-title">${icon}HEIGHT SETUP<button type="button" class="ai-button title-button camera-power" id="heightCameraPower"></button></h2>
     <p class="height-live" id="heightLive" role="status">กำลังเชื่อมต่อ…</p>
     <div class="height-tools">
       <div>
@@ -82,6 +82,10 @@
           <option value="60">1 ชั่วโมง</option><option value="180">3 ชั่วโมง</option><option value="360">6 ชั่วโมง</option><option value="1440">1 วัน</option>
         </select></label>
         <button type="button" class="height-button" id="heightCaptureHome">📷 แคปภาพ + วัดตอนนี้</button>
+        <p class="height-step">6. ปิด webcam อัตโนมัติ</p>
+        <label class="height-field">หลังเปิด <input id="heightCameraOff" type="number" min="0" max="10080" step="1" placeholder="0"> นาที</label>
+        <p class="height-hint">ใส่ 0 = ไม่ปิดเอง · สูงสุด 10080 นาที (7 วัน)</p>
+        <p class="height-hint" id="heightCameraOffAt"></p>
       </div>
     </div>`;
   document.querySelector(".camera-row").after(setupPanel);
@@ -380,6 +384,45 @@
   find("heightInterval").addEventListener("change", (event) =>
     save({ interval_min: Number(event.target.value) }, "ตั้งเวลาแคปอัตโนมัติแล้ว"),
   );
+  // ปุ่มเปิด/ปิดกล้องข้างหัวข้อ HEIGHT SETUP = สวิตช์ Camera เดียวกับหน้า Devices
+  function renderCameraPower() {
+    const button = find("heightCameraPower");
+    button.textContent = deviceState.camera ? "⏻ ปิดกล้อง" : "📷 เปิดกล้อง";
+    button.setAttribute("aria-pressed", String(deviceState.camera));
+  }
+  find("heightCameraPower").addEventListener("click", async () => {
+    const on = !deviceState.camera;
+    if (await saveSettings({ camera: on })) toast(on ? "เปิดกล้องแล้ว" : "ปิดกล้องแล้ว");
+  });
+  window.addEventListener("deviceschange", renderCameraPower);
+  renderCameraPower();
+
+  // ตัวตั้งเวลาปิด webcam เก็บใน device_settings เดียวกับสวิตช์ Camera (ไม่ใช่ใน height_service)
+  function renderCameraOff() {
+    const input = find("heightCameraOff");
+    if (document.activeElement !== input) input.value = String(deviceState.cameraOffMinutes || 0);
+    find("heightCameraOffAt").textContent =
+      deviceState.camera && deviceState.cameraOffIn != null
+        ? "จะปิดกล้อง " + timeLabel(Date.now() + deviceState.cameraOffIn * 1000)
+        : deviceState.cameraOffMinutes && !deviceState.camera
+          ? "กล้องปิดอยู่ — เปิดกล้องแล้วจะเริ่มนับใหม่"
+          : "";
+  }
+  find("heightCameraOff").addEventListener("change", async (event) => {
+    const input = event.target,
+      minutes = Number(input.value || 0);
+    if (!input.checkValidity()) {
+      input.reportValidity();
+      renderCameraOff();
+      return;
+    }
+    if (await saveSettings({ cameraOffMinutes: minutes }))
+      toast(minutes ? `ตั้งปิด webcam หลัง ${minutes} นาทีแล้ว` : "ยกเลิกปิด webcam อัตโนมัติแล้ว");
+    renderCameraOff();
+  });
+  window.addEventListener("deviceschange", renderCameraOff);
+  renderCameraOff();
+
   find("heightRulerCm").addEventListener("change", (event) => {
     const cm = Number(event.target.value);
     if (status?.config.ruler && cm > 0) save({ ruler: { ...status.config.ruler, cm } }, "แก้ระยะไม้บรรทัดแล้ว");
@@ -402,15 +445,21 @@
       toast("เก็บภาพฉากเปล่าแล้ว — วางวัตถุได้เลย");
     }),
   );
-  for (const id of ["heightCapture", "heightCaptureHome"])
-    find(id).addEventListener("click", (event) =>
-      busy(event.currentTarget, async () => {
-        toast("กำลังวัด…");
-        const row = await call("capture", {});
-        toast(row.heightCm === null ? row.message : `บันทึกแล้ว ${row.heightCm.toFixed(1)} ซม.`);
-        if (!page.hidden) await refresh();
-      }),
-    );
+  find("heightCaptureHome").addEventListener("click", (event) =>
+    busy(event.currentTarget, async () => {
+      toast("กำลังวัด…");
+      const row = await call("capture", {});
+      if (row.heightCm === null) toast(row.message);
+      else if (!row.growth) toast(`บันทึกภาพแล้ว ${row.heightCm.toFixed(1)} ซม. แต่${row.message}`);
+      else {
+        // ส่งลงตาราง plant_growth แล้ว: ช่อง Height / Day บนหน้า Home ใช้ค่าล่าสุดนี้เลย
+        setPlantHeight(row.heightCm);
+        setPlantDay(row.growth.day);
+        toast(`บันทึกแล้ว ${row.heightCm.toFixed(1)} ซม. · Day ${row.growth.day}`);
+      }
+      if (!page.hidden) await refresh();
+    }),
+  );
 
   page.querySelectorAll("[data-height-days]").forEach((button) =>
     button.addEventListener("click", () => {

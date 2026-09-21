@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { pool } from "../db.js";
 import { getSettings, updateSettings } from "../settings.js";
+import { getActivePlant, startPlant } from "../plants.js";
 
 export const dashboardRouter = Router();
 
-const round1 = (n) => Math.round(Number(n) * 10) / 10;
+// null = ไม่มีคอลัมน์นั้นในฐานข้อมูล (sensor_data บน HostAtom มีแค่ temperature, soil_moisture)
+const round1 = (n) => (n === null || n === undefined ? null : Math.round(Number(n) * 10) / 10);
 
 const toThaiISOString = (value) => {
   if (!value) return null;
@@ -24,9 +26,9 @@ const toThaiISOString = (value) => {
 const toReading = (row) => ({
   timestamp: row.timestamp,
   temperature: round1(row.temperature),
-  humidity: round1(row.humidity),
+  humidity: null,
   soilMoisture: round1(row.soil_moisture),
-  light: round1(row.light_intensity),
+  light: null,
 });
 
 async function deviceExists(id) {
@@ -68,11 +70,8 @@ dashboardRouter.get("/devices", async (req, res) => {
     SELECT
       dm.device_id AS id,
       CONCAT('Plant ', dm.plant_id) AS name,
-      MAX(sd.timestamp) AS last_seen_at
+      (SELECT MAX(timestamp) FROM sensor_data) AS last_seen_at
     FROM device_map dm
-    LEFT JOIN sensor_data sd
-      ON sd.plant_id = dm.plant_id
-    GROUP BY dm.device_id, dm.plant_id
     ORDER BY dm.device_id
   `);
 
@@ -90,27 +89,17 @@ dashboardRouter.get("/devices", async (req, res) => {
 
 // ========================================
 // GET /api/latest?deviceId=xxx
+// sensor_data ไม่มีคอลัมน์บอกอุปกรณ์/ต้น: ทุกแถวเป็นของบอร์ดตัวเดียว (deviceId ใช้ตรวจว่ามีอุปกรณ์นี้เท่านั้น)
 // ========================================
 
 dashboardRouter.get("/latest", withDevice, async (req, res) => {
   const [rows] = await pool.execute(
     `
-    SELECT
-      timestamp,
-      temperature,
-      humidity,
-      soil_moisture,
-      light_intensity
+    SELECT timestamp, temperature, soil_moisture
     FROM sensor_data
-    WHERE plant_id = (
-      SELECT plant_id
-      FROM device_map
-      WHERE device_id = ?
-    )
     ORDER BY timestamp DESC
     LIMIT 1
     `,
-    [req.deviceId],
   );
 
   res.json({
@@ -139,16 +128,9 @@ dashboardRouter.get("/analytics", withDevice, async (req, res) => {
     SELECT
       MAX(sd.timestamp) AS timestamp,
       AVG(sd.temperature) AS temperature,
-      AVG(sd.humidity) AS humidity,
-      AVG(sd.soil_moisture) AS soil_moisture,
-      AVG(sd.light_intensity) AS light_intensity
+      AVG(sd.soil_moisture) AS soil_moisture
     FROM sensor_data sd
-    WHERE sd.plant_id = (
-      SELECT plant_id
-      FROM device_map
-      WHERE device_id = ?
-    )
-    AND sd.timestamp >= ?
+    WHERE sd.timestamp >= ?
     GROUP BY FLOOR(
       TIMESTAMPDIFF(
         SECOND,
@@ -158,11 +140,7 @@ dashboardRouter.get("/analytics", withDevice, async (req, res) => {
     )
     ORDER BY timestamp
     `,
-    [
-      req.deviceId,
-      since,
-      (days * 86400) / 288,
-    ],
+    [since, (days * 86400) / 288],
   );
 
   const [events] = await pool.execute(
@@ -180,9 +158,6 @@ dashboardRouter.get("/analytics", withDevice, async (req, res) => {
     `,
     [req.deviceId, since],
   );
-
-  console.log("MYSQL RAW:", readings[0]);
-  console.log("MYSQL TIMESTAMP:", readings[0]?.timestamp);
 
   res.json({
     readings: readings.map(toReading),
@@ -219,4 +194,18 @@ dashboardRouter.patch("/settings", withDevice, async (req, res) => {
   }
 
   res.json(settings);
+});
+
+// ========================================
+// PLANT (รอบปลูก · ปุ่ม START การ์ด STATUS)
+// ========================================
+
+// ต้นที่อุปกรณ์กำลังปลูก (device_map.plant_id) + Day ปัจจุบัน
+dashboardRouter.get("/plant", withDevice, async (req, res) => {
+  res.json({ plant: await getActivePlant(req.deviceId) });
+});
+
+// เริ่มรอบปลูกใหม่: สร้างต้นใหม่ใน plants แล้วสลับ device_map ไปใช้ต้นนั้น
+dashboardRouter.post("/plant/start", withDevice, async (req, res) => {
+  res.json({ plant: await startPlant(req.deviceId) });
 });

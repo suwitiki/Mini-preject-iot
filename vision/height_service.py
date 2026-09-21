@@ -12,8 +12,11 @@ HTTP (port 8091):
   POST /background           เก็บภาพฉากเปล่า (โหมด box)
   POST /calibrate            {"cm": 12.5} = วัตถุที่กล้องเห็นตอนนี้สูงจริงเท่านี้ (ใช้แทน/ร่วมกับไม้บรรทัด)
   POST /capture              วัด + แคปภาพเก็บลง vision/captures/ + บันทึกลง vision/data/heights.csv
+                             + ส่งความสูงและ Day ลงตาราง plant_growth (Ai/growth_db.py)
   GET  /history?days=7       ประวัติความสูง
   GET  /captures/<วัน>/<ไฟล์>  ภาพที่แคปไว้
+  GET  /predict?day=3        AI: train ใหม่จากตาราง plant_growth ทุกรอบปลูก แล้วอ่านความสูงล่าสุดของต้นรอบนี้
+                             (หรือของ Day ที่ระบุ) ทำนาย 3 วันข้างหน้า และบอกว่าถึงเป้าหมายหรือยัง
 
 Env: CAMERA_URL (http://127.0.0.1:8090/stream), VISION_HOST (0.0.0.0), VISION_PORT (8091)
 """
@@ -40,6 +43,10 @@ CONFIG_PATH = ROOT / "config.json"
 BACKGROUND_PATH = ROOT / "data" / "background.png"
 CSV_PATH = ROOT / "data" / "heights.csv"
 CAPTURE_DIR = ROOT / "captures"
+AI_DIR = ROOT.parent / "Ai"
+MODEL_PATH = AI_DIR / "sunflower_poly_model.pkl"
+TARGET_CM = 10.0  # สูงถึงเท่านี้ = พร้อมเก็บเกี่ยว (ตรงกับ Ai/predict_poly.py)
+PREDICT_DAYS = 3
 CSV_FIELDS = ["timestamp", "height_cm", "pixel_height", "cm_per_px", "mode", "source", "image"]
 
 CAMERA_URL = os.environ.get("CAMERA_URL", "http://127.0.0.1:8090/stream")
@@ -609,13 +616,25 @@ class Vision:
                     writer.writeheader()
                 writer.writerow(row)
             print(f"[{row['timestamp']}] {source}: {height if height is not None else '--'} cm → captures/{row['image']}")
+
+            # กดแคปเอง + วัดได้ = ส่งความสูงและ Day ลงตาราง plant_growth ด้วย
+            # (แคปอัตโนมัติทุก interval_min ไม่ส่ง ไม่งั้นได้วันละหลายสิบแถว) · ฐานข้อมูลล่มก็ยังเก็บภาพ/CSV ไว้
+            growth, db_error = None, ""
+            if height is not None and source == "manual":
+                try:
+                    growth = growth_db().save_growth(height, now.replace(tzinfo=None))
+                    print(f"  → plant_growth id {growth['id']} (Day {growth['day']})")
+                except Exception as err:
+                    db_error = f"บันทึกลงฐานข้อมูลไม่สำเร็จ: {err}"
+                    print(f"  → {db_error}")
+
             if height is not None:
-                message = ""
+                message = db_error
             elif cm_per_px(cfg) is None:
                 message = "ยังไม่ได้ตั้งสเกล (ใส่ความสูงจริง หรือไม้บรรทัด) — ภาพถูกเก็บไว้แล้ว"
             else:
                 message = m["message"] or "วัดไม่ได้ — ภาพถูกเก็บไว้แล้ว"
-            return history_row(row) | {"message": message}
+            return history_row(row) | {"message": message, "growth": growth}
 
     def schedule(self):
         with self.lock:
@@ -736,6 +755,101 @@ def read_history(days):
         return [history_row(r) for r in csv.DictReader(f) if datetime.fromisoformat(r["timestamp"]) >= since]
 
 
+# ---------- AI ทำนายการเติบโต: train ใหม่จากตาราง plant_growth ทุกครั้งที่กดวิเคราะห์ ----------
+
+MIN_TRAIN_DAYS = 3  # polynomial ยกกำลัง 2 ต้องมีอย่างน้อย 3 วันที่ต่างกัน
+
+
+def train_model():
+    """Fit Day → height on every planting round in plant_growth (same model as Ai/train_poly.py).
+
+    Returns (model, row count, MAE in cm). Also saves it to MODEL_PATH so Ai/predict_poly.py uses the same model.
+    sklearn/pandas are imported here so measuring height still works without them.
+    """
+    try:
+        import joblib
+        import pandas as pd
+        from sklearn.linear_model import LinearRegression
+        from sklearn.metrics import mean_absolute_error
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import PolynomialFeatures
+    except ImportError:
+        raise RuntimeError("ยังไม่ได้ติดตั้งไลบรารี AI — รัน pip install -r vision/requirements.txt")
+    rows = growth_db().fetch_all_growth()
+    if len({r["day"] for r in rows}) < MIN_TRAIN_DAYS:
+        raise RuntimeError(f"ข้อมูลความสูงยังไม่พอให้ AI เรียนรู้ — ต้องมีอย่างน้อย {MIN_TRAIN_DAYS} วัน")
+    data = pd.DataFrame({"Day": [r["day"] for r in rows], "Height_cm": [r["height"] for r in rows]})
+    model = Pipeline([("poly", PolynomialFeatures(degree=2)), ("regression", LinearRegression())])
+    model.fit(data[["Day"]], data["Height_cm"])
+    mae = mean_absolute_error(data["Height_cm"], model.predict(data[["Day"]]))
+    try:
+        joblib.dump(model, MODEL_PATH)
+    except OSError as err:  # บันทึกไฟล์ไม่ได้ก็ยังทำนายได้
+        print(f"บันทึก {MODEL_PATH} ไม่สำเร็จ: {err}")
+    return model, len(rows), round(float(mae), 2)
+
+
+def growth_db():
+    """Ai/growth_db.py (reads the project's .env itself): plant_growth on the database."""
+    if str(AI_DIR) not in sys.path:
+        sys.path.insert(0, str(AI_DIR))
+    import growth_db
+
+    return growth_db
+
+
+def growth_row(day=None):
+    """Latest plant_growth measurement (of `day` if given) and cm/day since the day before, from the database."""
+    rows = growth_db().fetch_growth()  # อ่านใหม่ทุกครั้ง: ข้อมูลที่เพิ่มในฐานข้อมูลใช้ได้ทันที
+    if day is not None:
+        rows = [r for r in rows if r["day"] <= day]
+        if not rows or rows[-1]["day"] != day:
+            raise BadRequest(f"ไม่มี Day {day} ในตาราง plant_growth")
+    row = rows[-1]
+    # เทียบกับค่าแรกของวันก่อนหน้า หารด้วยเวลาที่ผ่านไปจริง: ถ้าเทียบกับค่าสุดท้ายของเมื่อวาน
+    # ค่าที่วัดห่างกันไม่กี่ชั่วโมง/วัดคลาดนิดเดียว จะทำให้ได้ ~0 cm/วัน ทั้งที่ต้นยังโตอยู่
+    before = [r for r in rows if r["day"] < row["day"]]
+    rate = 0.0
+    if before:
+        prev_day = before[-1]["day"]
+        first = next(r for r in before if r["day"] == prev_day)
+        days = (row["recorded_at"] - first["recorded_at"]).total_seconds() / 86400
+        if days > 0:
+            rate = (row["height"] - first["height"]) / days
+    return row, round(rate, 2)
+
+
+def predict(day=None):
+    import pandas as pd
+
+    row, rate = growth_row(day)  # ต้นรอบนี้
+    model, trained_rows, mae = train_model()  # ทุกรอบปลูก
+    height, target = row["height"], TARGET_CM
+    start = row["recorded_at"].date()
+    days = list(range(row["day"] + 1, row["day"] + 1 + PREDICT_DAYS))
+    heights = model.predict(pd.DataFrame({"Day": days}))
+    predictions = [
+        {"day": d, "date": (start + timedelta(days=d - row["day"])).isoformat(), "heightCm": round(float(h), 2)}
+        for d, h in zip(days, heights)
+    ]
+    ready = height >= target
+    reach = None if ready else next((p for p in predictions if p["heightCm"] >= target), None)
+    return {
+        "day": row["day"],
+        "date": row["recorded_at"].isoformat(),
+        "heightCm": height,
+        "growthRate": rate,
+        "heightSource": "plant_growth",
+        "trainedRows": trained_rows,
+        "modelMaeCm": mae,
+        "targetCm": target,
+        "ready": ready,
+        "predictions": predictions,
+        "reachDay": reach and reach["day"],
+        "daysRemaining": reach and reach["day"] - row["day"],
+    }
+
+
 # ---------- HTTP ----------
 
 vision = Vision()
@@ -766,6 +880,14 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.send_json(400, {"error": "days ต้องเป็นตัวเลข"})
             return self.send_json(200, {"rows": read_history(days)})
+        if url.path == "/predict":
+            try:
+                day = parse_qs(url.query).get("day", [None])[0]
+                return self.send_json(200, predict(None if day in (None, "") else int(day)))
+            except ValueError as err:  # BadRequest ด้วย
+                return self.send_json(400, {"error": str(err) if isinstance(err, BadRequest) else "day ต้องเป็นตัวเลข"})
+            except RuntimeError as err:
+                return self.send_json(503, {"error": str(err)})
         match = re.fullmatch(r"/captures/(\d{4}-\d{2}-\d{2})/(\d{6}(?:_measured)?\.jpg)", url.path)
         if match:
             file = CAPTURE_DIR / match[1] / match[2]

@@ -61,5 +61,6 @@ window.Api = (() => {
     demo: false,
     get: (path) => request("GET", path),
     patch: (path, body) => request("PATCH", path, body),
+    post: (path, body) => request("POST", path, body ?? {}),
   };
 })();

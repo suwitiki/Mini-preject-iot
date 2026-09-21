@@ -6,21 +6,30 @@ from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import mean_absolute_error
 
+from growth_db import fetch_all_growth
+
 print("================================")
 print(" SUNFLOWER POLYNOMIAL REGRESSION")
 print("================================")
 
 # --------------------------------
 
-# 1. Load Dataset
+# 1. Load Dataset (ตาราง plant_growth ทุกรอบปลูกบนฐานข้อมูล · ดู growth_db.py)
+# Day เดียวกัน = อายุต้นเท่ากันทุกรอบ จึงใช้ train โมเดลเดียวกันได้ (vision/height_service.py ก็ train แบบนี้ทุกครั้งที่กดวิเคราะห์)
 
 # --------------------------------
 
-print("\nLoading dataset...")
+print("\nLoading plant_growth from database...")
 
-data = pd.read_csv(
-"dataset/sunflower_dataset.csv"
-)
+rows = fetch_all_growth()
+
+# ใช้ชื่อคอลัมน์เดิม (Day, Height_cm) โมเดลจึงใช้กับ predict_poly.py / height_service.py ได้เหมือนเดิม
+data = pd.DataFrame({
+"Plant": [r["plant_id"] for r in rows],
+"Day": [r["day"] for r in rows],
+"Height_cm": [r["height"] for r in rows],
+"Recorded_at": [r["recorded_at"] for r in rows],
+})
 
 print("Dataset loaded!\n")
 print(data)

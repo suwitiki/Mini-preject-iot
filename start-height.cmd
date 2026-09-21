@@ -6,7 +6,7 @@ setlocal
 chcp 65001 >nul
 cd /d "%~dp0vision"
 
-python -c "import cv2, numpy" >nul 2>&1 || python -m pip install -r requirements.txt
+python -c "import cv2, numpy, sklearn, joblib, pandas, pymysql" >nul 2>&1 || python -m pip install -r requirements.txt
 
 python height_service.py
 

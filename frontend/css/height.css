@@ -26,6 +26,10 @@
   opacity: 0.6;
   cursor: wait;
 }
+.height-label {
+  margin: 0;
+  font-size: 16px;
+}
 .height-note {
   font-size: 12px;
   color: var(--muted);
@@ -163,4 +167,13 @@
   cursor: pointer;
   color: var(--muted);
   margin-bottom: 8px;
+}
+/* ปุ่มเปิด/ปิดกล้อง ต่อท้ายหัวข้อ HEIGHT SETUP (ไม่ดันไปชิดขวาแบบ title-button ทั่วไป) */
+.panel-title .camera-power {
+  margin-left: 0;
+}
+.panel-title .camera-power[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
