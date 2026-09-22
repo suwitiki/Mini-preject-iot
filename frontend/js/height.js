@@ -9,7 +9,10 @@
     <section class="analysis-card">
       <h2>${icon} PLANT HEIGHT</h2>
       <div class="analysis-body">
-        <div class="analysis-controls" aria-label="ช่วงเวลาความสูง">
+        <label class="height-plant">Plant ID <select id="heightPlant">
+          <option value="">ภาพจากกล้องทั้งหมด (ตามช่วงเวลา)</option>
+        </select></label>
+        <div class="analysis-controls" id="heightRange" aria-label="ช่วงเวลาความสูง">
           <button type="button" data-height-days="1" aria-pressed="false">24 Hours</button>
           <button type="button" data-height-days="7" aria-pressed="true">7 Days</button>
           <button type="button" data-height-days="30" aria-pressed="false">30 Days</button>
@@ -94,6 +97,7 @@
   const stream = find("cameraPreview"),
     marks = find("heightMarks");
   let days = 7,
+    plantId = null, // id = ต้นรอบนั้นจากตาราง plant_growth · "" = ประวัติจากกล้อง (heights.csv) · null = ยังไม่ได้เลือก (ใช้ต้นรอบนี้)
     rows = null,
     status = null,
     tool = null,
@@ -153,9 +157,16 @@
       bottom = h - 32;
     const max = Math.max(5, Math.ceil(Math.max(...points.map((r) => r.heightCm)) / 5) * 5);
     const y = (v) => bottom - (v / max) * (bottom - top);
-    const end = Date.now(),
-      start = end - days * 86400000;
-    const x = (t) => left + ((Date.parse(t) - start) / (end - start)) * (right - left);
+    // ต้นที่เลือก: แกน X = อายุต้น (Day 1 เริ่มที่ 0, เวลาในวันเลื่อนไปทางขวา) · กล้อง: แกน X = เวลา N วันล่าสุด
+    const dayOf = (r) => {
+      const t = new Date(r.timestamp);
+      return r.day - 1 + (t.getHours() * 3600 + t.getMinutes() * 60 + t.getSeconds()) / 86400;
+    };
+    const lastDay = plantId ? Math.max(...points.map((r) => r.day)) : 0;
+    const end = plantId ? lastDay : Date.now(),
+      start = plantId ? 0 : end - days * 86400000;
+    const at = (r) => (plantId ? dayOf(r) : Date.parse(r.timestamp));
+    const x = (r) => left + ((at(r) - start) / (end - start)) * (right - left);
 
     ctx.strokeStyle = "#8ba293";
     ctx.lineWidth = 1;
@@ -174,18 +185,25 @@
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    points.forEach((r, i) => (i ? ctx.lineTo(x(r.timestamp), y(r.heightCm)) : ctx.moveTo(x(r.timestamp), y(r.heightCm))));
+    points.forEach((r, i) => (i ? ctx.lineTo(x(r), y(r.heightCm)) : ctx.moveTo(x(r), y(r.heightCm))));
     ctx.stroke();
     ctx.fillStyle = "#52a401";
     for (const r of points) {
       ctx.beginPath();
-      ctx.arc(x(r.timestamp), y(r.heightCm), 2.5, 0, Math.PI * 2);
+      ctx.arc(x(r), y(r.heightCm), 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = "#333";
+    if (plantId) {
+      // ป้ายกลางช่องของแต่ละวัน · วันเยอะเกินที่: ข้ามทีละ step
+      const step = Math.ceil(lastDay / (w < 480 ? 5 : 12));
+      for (let d = 1; d <= lastDay; d += step)
+        ctx.fillText("Day " + d, left + ((d - 0.5) / lastDay) * (right - left), bottom + 10);
+      return;
+    }
     const ticks = w < 480 ? 4 : 8;
     for (let i = 0; i <= ticks; i++) {
       const t = new Date(start + ((end - start) * i) / ticks);
@@ -205,7 +223,8 @@
     const values = points.map((r) => r.heightCm);
     const last = points[points.length - 1];
     [
-      "Current = " + last.heightCm.toFixed(1) + " cm",
+      ...(plantId ? ["Day = " + last.day] : []),
+      (plantId ? "Last = " : "Current = ") + last.heightCm.toFixed(1) + " cm",
       "Minimum = " + Math.min(...values).toFixed(1) + " cm",
       "Maximum = " + Math.max(...values).toFixed(1) + " cm",
       "Growth = " + (last.heightCm - values[0] >= 0 ? "+" : "") + (last.heightCm - values[0]).toFixed(1) + " cm",
@@ -221,7 +240,8 @@
   function renderGallery() {
     const gallery = find("heightGallery");
     gallery.replaceChildren();
-    for (const row of (rows || []).slice(-6).reverse()) {
+    // ต้นที่เลือก: ทุกภาพของรอบนั้น · กล้อง: 6 ภาพล่าสุด
+    for (const row of (rows || []).slice(plantId ? 0 : -6).reverse()) {
       const link = document.createElement("a");
       link.href = BASE + "captures/" + row.image;
       link.target = "_blank";
@@ -230,8 +250,17 @@
       img.src = BASE + "captures/" + row.image.replace(".jpg", "_measured.jpg");
       img.alt = "ภาพวันที่ " + timeLabel(row.timestamp);
       img.loading = "lazy";
+      // ค่าที่ไม่ได้มาจากกล้อง (ข้อมูลจำลอง) หรือยังไม่ได้เปิด start-height.cmd = ไม่มีภาพให้โหลด
+      img.addEventListener("error", () => {
+        const empty = document.createElement("span");
+        empty.className = "height-noimage";
+        empty.textContent = "ไม่มีภาพ";
+        img.replaceWith(empty);
+        link.removeAttribute("href");
+      });
       const caption = document.createElement("span");
       caption.textContent =
+        (row.day ? "Day " + row.day + " · " : "") +
         timeLabel(row.timestamp) + " · " + (row.heightCm === null ? "วัดไม่ได้" : row.heightCm.toFixed(1) + " cm");
       link.append(img, caption);
       gallery.appendChild(link);
@@ -245,9 +274,16 @@
   }
 
   async function refresh() {
+    find("heightRange").hidden = Boolean(plantId);
     try {
-      rows = (await call("history?days=" + days)).rows;
-      find("heightNote").textContent = "";
+      if (plantId) {
+        const plant = await Api.get("plants/" + plantId + "/growth");
+        rows = plant.rows;
+        find("heightNote").textContent = "ต้นที่ " + plant.id + " (Plant ID " + plant.id + ") · " + (rows.length ? rows.length + " ค่าจากตาราง plant_growth" : "ยังไม่มีข้อมูลความสูง");
+      } else {
+        rows = (await call("history?days=" + days)).rows;
+        find("heightNote").textContent = "";
+      }
     } catch (error) {
       rows = [];
       find("heightNote").textContent = error.message;
@@ -461,6 +497,38 @@
     }),
   );
 
+  // ตัวเลือก Plant ID: ต้นทุกรอบ (ใหม่สุดก่อน) แล้วตามด้วยภาพจากกล้องทั้งหมด
+  // เปิดครั้งแรก = ต้นรอบนี้ · ตัวที่เลือกไว้ยังคงเลือกอยู่หลังโหลดใหม่
+  async function loadPlants() {
+    const select = find("heightPlant"),
+      camera = [...select.options].find((o) => o.value === "");
+    let plants;
+    try {
+      plants = (await Api.get("plants?deviceId=" + encodeURIComponent(window.analyticsConfig.deviceId))).plants;
+    } catch {
+      plantId ??= "";
+      return;
+    }
+    select.replaceChildren();
+    for (const plant of plants) {
+      const option = document.createElement("option");
+      option.value = String(plant.id);
+      option.textContent =
+        "ต้นที่ " + plant.id + (plant.current ? " (รอบนี้)" : "") + " · " +
+        (plant.samples ? plant.samples + " ค่า ถึง Day " + plant.lastDay : "ยังไม่มีข้อมูล");
+      select.appendChild(option);
+    }
+    select.appendChild(camera);
+    const current = plants.find((p) => p.current);
+    plantId ??= current ? String(current.id) : "";
+    select.value = plantId === "" || plants.some((p) => String(p.id) === plantId) ? plantId : "";
+    plantId = select.value;
+  }
+  find("heightPlant").addEventListener("change", (event) => {
+    plantId = event.target.value;
+    refresh();
+  });
+
   page.querySelectorAll("[data-height-days]").forEach((button) =>
     button.addEventListener("click", () => {
       days = Number(button.dataset.heightDays);
@@ -494,7 +562,7 @@
 
   window.addEventListener("routechange", (event) => {
     updatePolling();
-    if (event.detail === "analytics") refresh();
+    if (event.detail === "analytics") loadPlants().then(refresh);
   });
   new MutationObserver(updatePolling).observe($("#dashboardShell"), { attributes: true, attributeFilter: ["hidden"] });
   window.addEventListener("resize", () => !page.hidden && plot());

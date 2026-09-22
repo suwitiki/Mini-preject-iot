@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { pool } from "../db.js";
 import { getSettings, updateSettings } from "../settings.js";
-import { getActivePlant, startPlant } from "../plants.js";
+import { getActivePlant, getPlantGrowth, listPlants, startPlant } from "../plants.js";
 
 export const dashboardRouter = Router();
 
@@ -208,4 +208,21 @@ dashboardRouter.get("/plant", withDevice, async (req, res) => {
 // เริ่มรอบปลูกใหม่: สร้างต้นใหม่ใน plants แล้วสลับ device_map ไปใช้ต้นนั้น
 dashboardRouter.post("/plant/start", withDevice, async (req, res) => {
   res.json({ plant: await startPlant(req.deviceId) });
+});
+
+// ต้นทุกรอบ + ความสูงของต้นที่เลือก (การ์ด PLANT HEIGHT หน้า Analytics ดูรอบเก่าย้อนหลัง)
+dashboardRouter.get("/plants", withDevice, async (req, res) => {
+  res.json({ plants: await listPlants(req.deviceId) });
+});
+
+dashboardRouter.get("/plants/:id/growth", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "id ต้นต้องเป็นตัวเลข" });
+  }
+  const plant = await getPlantGrowth(id);
+  if (!plant) {
+    return res.status(404).json({ error: `ไม่พบต้น id ${id}` });
+  }
+  res.json(plant);
 });

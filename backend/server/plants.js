@@ -44,3 +44,48 @@ export async function startPlant(deviceId) {
   await pool.execute("UPDATE device_map SET plant_id = ? WHERE device_id = ?", [id, deviceId]);
   return getActivePlant(deviceId);
 }
+
+// ต้นทุกรอบ (ใหม่สุดก่อน) สำหรับเลือกดูย้อนหลังในการ์ด PLANT HEIGHT · current = ต้นที่อุปกรณ์กำลังปลูก
+export async function listPlants(deviceId) {
+  const [rows] = await pool.execute(
+    `SELECT p.id, p.name, DATE_FORMAT(p.created_at, '%Y-%m-%d') AS created_on,
+       (SELECT COUNT(*) FROM plant_growth g WHERE g.plant_id = p.id) AS samples,
+       (SELECT MAX(g.day) FROM plant_growth g WHERE g.plant_id = p.id) AS last_day,
+       EXISTS(SELECT 1 FROM device_map dm WHERE dm.device_id = ? AND dm.plant_id = p.id) AS current
+     FROM plants p ORDER BY p.id DESC`,
+    [deviceId],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    createdOn: row.created_on,
+    samples: Number(row.samples),
+    lastDay: row.last_day === null ? null : Number(row.last_day),
+    current: Boolean(row.current),
+  }));
+}
+
+// ความสูงทุกค่าของต้นนี้จาก plant_growth (เก่าสุดก่อน) · null = ไม่มีต้นนี้
+// image: height_service ตั้งชื่อภาพตามเวลาที่แคป = recorded_at เดียวกัน (captures/วันที่/HHMMSS.jpg)
+// แถวที่ไม่ได้มาจากกล้อง (เช่น seed-growth.js) จะไม่มีไฟล์ภาพนี้จริง
+export async function getPlantGrowth(plantId) {
+  const [plants] = await pool.execute("SELECT id, name FROM plants WHERE id = ?", [plantId]);
+  if (!plants.length) return null;
+  const [rows] = await pool.execute(
+    `SELECT day, height,
+       DATE_FORMAT(recorded_at, '%Y-%m-%dT%H:%i:%s+07:00') AS recorded_at,
+       DATE_FORMAT(recorded_at, '%Y-%m-%d/%H%i%s.jpg') AS image
+     FROM plant_growth WHERE plant_id = ? ORDER BY recorded_at, id`,
+    [plantId],
+  );
+  return {
+    id: plants[0].id,
+    name: plants[0].name,
+    rows: rows.map((row) => ({
+      day: Number(row.day),
+      heightCm: Number(row.height),
+      timestamp: row.recorded_at,
+      image: row.image,
+    })),
+  };
+}

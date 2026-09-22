@@ -43,7 +43,12 @@ window.Api = (() => {
       data = text ? JSON.parse(text) : {};
     } catch (error) {
       console.error("[API JSON ERROR]", error);
-      throw new Error("เซิร์ฟเวอร์ส่งข้อมูลไม่ใช่ JSON");
+      // หน้า error HTML ของ nginx (502/504 เมื่อ service ปลายทางไม่ได้รัน): ส่ง status ต่อให้ผู้เรียกแยกกรณีได้
+      const jsonError = new Error(
+        response.ok ? "เซิร์ฟเวอร์ส่งข้อมูลไม่ใช่ JSON" : "HTTP " + response.status
+      );
+      jsonError.status = response.status;
+      throw jsonError;
     }
 
     if (!response.ok) {

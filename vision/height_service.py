@@ -888,6 +888,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(400, {"error": str(err) if isinstance(err, BadRequest) else "day ต้องเป็นตัวเลข"})
             except RuntimeError as err:
                 return self.send_json(503, {"error": str(err)})
+            except Exception as err:  # เช่น query ฐานข้อมูลพัง: ตอบเป็น JSON แทนการตัดการเชื่อมต่อ (nginx จะกลายเป็น 502)
+                print(f"/predict ผิดพลาด: {err!r}")
+                return self.send_json(500, {"error": f"AI ผิดพลาด: {err}"})
         match = re.fullmatch(r"/captures/(\d{4}-\d{2}-\d{2})/(\d{6}(?:_measured)?\.jpg)", url.path)
         if match:
             file = CAPTURE_DIR / match[1] / match[2]

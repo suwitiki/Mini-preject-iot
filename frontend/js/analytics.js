@@ -107,6 +107,8 @@
 
   const find = (id) => document.getElementById(id);
 
+  const FAN_ON_C = 35; // พัดลมเปิดเมื่ออุณหภูมิเกินค่านี้ (°C)
+
 
   // =========================================================
   // FORMAT DATE
@@ -211,20 +213,15 @@
     ];
 
 
+    // เงื่อนไขเปิดอุปกรณ์: ปั๊มน้ำใช้ค่า threshold ที่ตั้งในหน้า Devices · พัดลมเปิดเมื่อร้อนกว่า FAN_ON_C
     if (key === "soilMoisture") {
 
-      lines.push(
-        "Threshold = " +
-          deviceState.threshold +
-          "%",
+      lines.push("Pump ON = < " + deviceState.threshold + "%");
+    }
 
-        "Pump ON = " +
-          data.events.filter(
-            (e) =>
-              e.device.toLowerCase() === "pump" &&
-              e.action === "ON"
-          ).length
-      );
+    if (key === "temperature") {
+
+      lines.push("Fan ON = > " + FAN_ON_C + "°C");
     }
 
 

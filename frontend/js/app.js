@@ -16,7 +16,15 @@ const deviceState = {
 let loginUser = null;
 function setLoginUser(user) {
   loginUser = user;
+  renderLoginStatus();
   window.dispatchEvent(new Event("authchange"));
+}
+// ช่อง Login ใน DEVICE STATUS หน้า Home: ชื่อผู้ใช้ที่ login อยู่ + ไฟเขียว/แดง
+function renderLoginStatus() {
+  const badge = document.querySelector('[data-device="login"] b');
+  document.getElementById("homeLoginLabel").textContent = loginUser ? "Login: " + loginUser : "Login";
+  badge.className = loginUser ? "on" : "off";
+  badge.querySelector(".sr-only").textContent = loginUser ? "LOGGED IN" : "LOGGED OUT";
 }
 const deviceQuery = () =>
   "deviceId=" + encodeURIComponent(window.analyticsConfig.deviceId);
@@ -24,7 +32,7 @@ const deviceQuery = () =>
 function syncDevices() {
   document.querySelectorAll("[data-device]").forEach((button) => {
     const key = button.dataset.device;
-    if (key === "wifi") return;
+    if (key === "login") return;
     const on = deviceState[key],
       badge = button.querySelector("b");
     if (badge) {
@@ -76,8 +84,8 @@ async function saveSettings(changes) {
 }
 
 function toggleDevice(key) {
-  if (key === "wifi") {
-    toast("Wi-Fi เชื่อมต่ออยู่แล้ว");
+  if (key === "login") {
+    toast(loginUser ? "Login เป็น " + loginUser + " อยู่ · ออกจากระบบได้ที่หน้า Devices" : "ยังไม่ได้ login");
     return;
   }
   if (key !== "camera" && deviceState.mode === "auto") {
@@ -341,6 +349,7 @@ setInterval(() => {
 }, 1000);
 setInterval(refreshDashboard, 30000);
 loginUser = sessionStorage.getItem("sunflowerUser");
+renderLoginStatus();
 connected() ? showDashboard() : showLogin();
 
 // แจ้งหน้าอื่นวาดใหม่เมื่อ Kanit โหลดเสร็จ

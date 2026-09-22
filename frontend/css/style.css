@@ -229,6 +229,16 @@ img {
 .three-column .camera-body {
   padding: 16px;
 }
+/* LIVE CAMERA ยืดเต็มความสูงการ์ด (แถวเดียวกับ STATUS / AI ANALYSIS ที่สูงกว่า) ไม่เหลือที่ว่างใต้ภาพ */
+.camera-row > .panel:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.camera-row > .panel:first-child > .camera-body {
+  flex: 1;
+  height: auto;
+  min-height: 340px;
+}
 .panel {
   min-width: 0;
   border-radius: 6px;
@@ -491,8 +501,10 @@ img {
   .connect-wrap {
     padding: 28px 16px 48px;
   }
-  .camera-body {
+  .camera-body,
+  .camera-row > .panel:first-child > .camera-body {
     height: auto;
+    min-height: 0;
   }
   .camera-body > img {
     height: auto;
