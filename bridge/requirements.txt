@@ -1,0 +1,3 @@
+# bridge.py: Arduino UNO Q (adb + arduino-router) <-> ฐานข้อมูลเว็บ
+msgpack
+pymysql

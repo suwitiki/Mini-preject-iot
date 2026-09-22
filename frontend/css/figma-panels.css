@@ -72,6 +72,21 @@
 .device-row b.off {
   background: #ff3547;
 }
+/* โหมด AUTO: Grow Light / Pump สั่งจากเว็บไม่ได้ */
+.device-row.locked {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.device-mode {
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
 @media (max-width: 620px) {
   .device-grid {
     padding: 24px 16px;

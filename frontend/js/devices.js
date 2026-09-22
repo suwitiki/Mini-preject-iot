@@ -4,6 +4,16 @@
   page.id = "devices";
   page.className = "devices-page";
   page.hidden = true;
+  // เลือกเวลาแบบ 24 ชั่วโมง (เวลาไทย) ด้วย select ชั่วโมง / นาที
+  // (input type="time" แสดง AM/PM ตามภาษาของ Windows) · ชั่วโมง "--" = ไม่ตั้ง
+  const pad = (n) => String(n).padStart(2, "0");
+  const options = (count, blank) =>
+    (blank ? '<option value="">--</option>' : "") +
+    Array.from({ length: count }, (_, i) => '<option value="' + pad(i) + '">' + pad(i) + "</option>").join("");
+  const timeSelect = (id, label) =>
+    '<span class="time-select" id="' + id + '">' +
+    '<select data-part="hour" aria-label="' + label + ' (ชั่วโมง)">' + options(24, true) + "</select> : " +
+    '<select data-part="minute" aria-label="' + label + ' (นาที)">' + options(60, false) + "</select> น.</span>";
   const toggle = (key, label) =>
     '<button type="button" class="setting-toggle" data-control="' +
     key +
@@ -31,15 +41,38 @@
               <input id="pumpDuration" type="number" min="1" max="3600" step="1" value="30" required aria-label="Pump Duration (seconds)"><span> seconds</span>
             </div>
           </div>
-          <div class="setting-row"><strong>Automation Mode</strong><button type="button" class="automation-mode" id="automationMode">AUTO</button></div>
+          <div class="setting-row">
+            <div>Grow Light ON<small>AUTO · เวลาเปิดไฟ (ทุกวัน)</small></div>
+            <div class="setting-value">
+              <label>Light Settings</label>
+              ${timeSelect("lightOnTime", "เวลาเปิดไฟ")}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>Grow Light OFF<small>AUTO · เวลาปิดไฟ (ทุกวัน)</small></div>
+            <div class="setting-value">
+              <label>Light Settings</label>
+              ${timeSelect("lightOffTime", "เวลาปิดไฟ")}
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>Fan<small>AUTO · เปิดพัดลมเมื่ออุณหภูมิเกิน</small></div>
+            <div class="setting-value">
+              <label for="fanTemp">Fan Settings</label>
+              <input id="fanTemp" type="number" min="0" max="60" step="1" value="35" required aria-label="เปิดพัดลมเมื่อเกิน (°C)"><span> °C</span>
+            </div>
+          </div>
         </div>
       </section>
       <section class="settings-card">
         <h2><img src="assets/toggles.svg" alt="">Device Control</h2>
         <div class="settings-body">
-          <div class="setting-row"><strong>Device</strong><div class="mode-buttons" aria-label="Control mode"><button type="button" data-mode="auto" aria-pressed="true">AUTO</button><button type="button" data-mode="manual" aria-pressed="false">MANUAL</button></div></div>
-          <div class="setting-row"><span>Grow Light</span><output id="growLightMode">AUTO</output><div class="manual-control" hidden>${toggle("growLight", "Grow Light")}</div></div>
-          <div class="setting-row"><span>Water Pump</span><output id="pumpMode">AUTO</output><div class="manual-control" hidden>${toggle("waterPump", "Pump")}</div></div>
+          <div class="setting-row"><strong>Mode</strong><div class="mode-buttons" aria-label="Control mode"><button type="button" data-mode="auto" aria-pressed="true">AUTO</button><button type="button" data-mode="manual" aria-pressed="false">MANUAL</button></div></div>
+          <!-- ปุ่มเดียวกับ DEVICE STATUS หน้า Home: กดที่ไหนก็เปลี่ยน deviceState ตัวเดียวกัน -->
+          <div class="setting-row"><div>Grow Light<small class="control-hint" id="lightHint"></small></div>${toggle("growLight", "Grow Light")}</div>
+          <div class="setting-row"><div>Water Pump<small class="control-hint"></small></div>${toggle("waterPump", "Pump")}</div>
+          <div class="setting-row"><div>Fan<small class="control-hint" id="fanHint"></small></div>${toggle("fan", "Fan")}</div>
+          <p class="devices-note" id="controlNote"></p>
         </div>
       </section>
       <section class="settings-card">
@@ -59,20 +92,36 @@
   const inputs = [
     ["soilThreshold", "threshold"],
     ["pumpDuration", "duration"],
+    ["fanTemp", "fanTemp"],
+  ];
+  // ตั้งเวลาไฟ "HH:MM" · ชั่วโมง "--" = ไม่ตั้ง
+  const timeInputs = [
+    ["lightOnTime", "lightOnTime"],
+    ["lightOffTime", "lightOffTime"],
   ];
 
   // เปลี่ยนข้อความและสถานะทุกปุ่มจากแหล่งข้อมูลเดียว
   function render() {
+    const auto = deviceState.mode === "auto";
     page
-      .querySelectorAll(".manual-control")
-      .forEach((row) => (row.hidden = deviceState.mode === "auto"));
-    document.getElementById("automationMode").textContent =
-      deviceState.mode.toUpperCase();
+      .querySelectorAll(".control-hint")
+      .forEach((hint) => (hint.textContent = auto ? "AUTO · บอร์ดควบคุมเอง" : "MANUAL · กดเพื่อเปิด/ปิด"));
+    if (auto) {
+      document.getElementById("lightHint").textContent =
+        deviceState.lightOnTime && deviceState.lightOffTime
+          ? "AUTO · ติด " + deviceState.lightOnTime + " น. · ดับ " + deviceState.lightOffTime + " น. (ทุกวัน)"
+          : "AUTO · ยังไม่ได้ตั้งเวลา (ไฟดับ)";
+      document.getElementById("fanHint").textContent = "AUTO · เปิดเมื่อเกิน " + deviceState.fanTemp + "°C";
+    }
+    document.getElementById("controlNote").textContent = auto
+      ? "โหมด AUTO: ทำงานตามค่าในการ์ด Plant / Automation · เลือก MANUAL เพื่อสั่งเปิด/ปิดเอง"
+      : "โหมด MANUAL: ปุ่มที่นี่และ DEVICE STATUS หน้า Home สั่งอุปกรณ์ตัวเดียวกัน";
     page.querySelectorAll("[data-control]").forEach((button) => {
+      // AUTO: ปุ่มกดไม่ได้ แสดงสถานะจริงจากบอร์ดแทน · MANUAL: แสดงค่าที่กด
       const key = button.dataset.control,
-        on = deviceState[key];
+        on = auto && key !== "camera" ? actualOn(key) : deviceState[key];
       button.setAttribute("aria-pressed", String(on));
-      button.disabled = key !== "camera" && deviceState.mode === "auto";
+      button.disabled = key !== "camera" && auto;
       button.title = button.disabled ? "เลือก MANUAL เพื่อควบคุมอุปกรณ์" : "";
       button.querySelector(".control-label").textContent = on ? "ON" : "OFF";
     });
@@ -86,22 +135,19 @@
         ),
       );
 
-    document.getElementById("growLightMode").textContent =
-      deviceState.mode.toUpperCase();
-    document.getElementById("pumpMode").textContent =
-      deviceState.mode.toUpperCase();
-
     // ค่าที่โหลดจากเซิร์ฟเวอร์ (ไม่ทับช่องที่ผู้ใช้กำลังพิมพ์)
+    timeInputs.forEach(([id, key]) => {
+      const box = document.getElementById(id);
+      if (box.contains(document.activeElement)) return;
+      const [hour, minute] = (deviceState[key] || "").split(":");
+      box.querySelector('[data-part="hour"]').value = hour || "";
+      box.querySelector('[data-part="minute"]').value = minute || "00";
+    });
     inputs.forEach(([id, key]) => {
       const input = document.getElementById(id);
       if (document.activeElement !== input) input.value = deviceState[key];
     });
   }
-
-  // ปุ่ม Automation Mode และตัวเลือก AUTO/MANUAL ใช้สถานะเดียวกัน
-  document.getElementById("automationMode").addEventListener("click", () => {
-    saveSettings({ mode: deviceState.mode === "auto" ? "manual" : "auto" });
-  });
 
   page
     .querySelectorAll("[data-control]")
@@ -130,6 +176,17 @@
       }
       window.dispatchEvent(new Event("settingschange"));
       toast(Api.demo ? "บันทึกการตั้งค่าในโหมดจำลองแล้ว" : "บันทึกการตั้งค่าแล้ว");
+    });
+  });
+  timeInputs.forEach(([id, key]) => {
+    const box = document.getElementById(id);
+    box.addEventListener("change", async () => {
+      const hour = box.querySelector('[data-part="hour"]').value,
+        minute = box.querySelector('[data-part="minute"]').value;
+      const value = hour ? hour + ":" + minute : null;
+      if (await saveSettings({ [key]: value }))
+        toast(Api.demo ? "บันทึกการตั้งค่าในโหมดจำลองแล้ว" : value ? "บันทึกเวลา " + value + " น. แล้ว" : "ยกเลิกเวลาแล้ว");
+      render();
     });
   });
   // การ์ด Login: ผู้ใช้ที่ login อยู่ (login ที่หน้าแรก) · LOGOUT = ออกจากระบบทั้งเว็บ กลับไปหน้า Login

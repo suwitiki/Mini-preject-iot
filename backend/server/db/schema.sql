@@ -21,6 +21,12 @@ CREATE TABLE IF NOT EXISTS device_settings (
   grow_light BOOLEAN NOT NULL DEFAULT TRUE,
   water_pump BOOLEAN NOT NULL DEFAULT FALSE,
   camera BOOLEAN NOT NULL DEFAULT TRUE,
+  fan BOOLEAN NOT NULL DEFAULT FALSE,
+  -- AUTO: ตั้งเวลาไฟตามนาฬิกา ทุกวัน (ปิดก่อนเปิด = ข้ามเที่ยงคืน · NULL = ไม่ตั้ง)
+  -- เปิดพัดลมเมื่ออุณหภูมิเกิน fan_temp (°C)
+  light_on_time TIME NULL,
+  light_off_time TIME NULL,
+  fan_temp TINYINT UNSIGNED NOT NULL DEFAULT 35,
   -- ปิด webcam อัตโนมัติหลังเปิดครบกี่นาที (0 = ไม่ปิดเอง) · camera_off_at = เวลาที่จะปิด
   camera_off_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   camera_off_at DATETIME NULL,

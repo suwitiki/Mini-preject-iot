@@ -63,6 +63,22 @@
   color: var(--muted);
   font-size: 14px;
 }
+.time-select {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.time-select select {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px;
+}
+.time-select select:hover,
+.time-select select:focus {
+  border-color: #aaa;
+}
 .setting-value input:hover,
 .setting-value input:focus {
   border-color: #aaa;
@@ -83,8 +99,7 @@
   background: var(--primary);
   color: var(--on-primary);
 }
-.setting-toggle,
-.automation-mode {
+.setting-toggle {
   background: var(--primary);
   color: var(--on-primary);
   border: 0;
@@ -93,20 +108,18 @@
   min-width: 140px;
   font-weight: 600;
 }
+/* OFF = ปุ่มเทา ให้ตรงกับไฟแดง/เขียวของ DEVICE STATUS หน้า Home */
+.setting-toggle[aria-pressed="false"] {
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
 .setting-toggle:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 .setting-row output {
   color: var(--muted);
-}
-.manual-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.manual-control .setting-toggle {
-  min-width: 80px;
 }
 .devices-logout {
   border: 1px solid var(--border);
@@ -130,8 +143,7 @@
   .setting-row {
     font-size: 12px;
   }
-  .setting-toggle,
-  .automation-mode {
+  .setting-toggle {
     min-width: 90px;
     padding: 10px 16px;
   }

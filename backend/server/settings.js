@@ -8,8 +8,20 @@ const FIELDS = {
   growLight: ["grow_light", (v) => typeof v === "boolean"],
   waterPump: ["water_pump", (v) => typeof v === "boolean"],
   camera: ["camera", (v) => typeof v === "boolean"],
+  fan: ["fan", (v) => typeof v === "boolean"],
+  // AUTO: ตั้งเวลาไฟตามนาฬิกา ทุกวัน ("HH:MM" · null = ไม่ตั้ง) · เปิดพัดลมเมื่ออุณหภูมิเกินค่านี้
+  lightOnTime: ["light_on_time", isClockTime],
+  lightOffTime: ["light_off_time", isClockTime],
+  fanTemp: ["fan_temp", (v) => Number.isInteger(v) && v >= 0 && v <= 60],
   cameraOffMinutes: ["camera_off_minutes", (v) => Number.isInteger(v) && v >= 0 && v <= 10080], // นาที · 0 = ไม่ปิด · สูงสุด 7 วัน
 };
+
+// เวลาแบบ 24 ชั่วโมง "HH:MM" หรือ null (ไม่ตั้ง)
+function isClockTime(v) {
+  return v === null || (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+}
+// คอลัมน์ TIME ออกมาเป็น "HH:MM:SS" -> ส่งให้เว็บแค่ "HH:MM"
+const clockTime = (v) => (v == null ? null : String(v).slice(0, 5));
 
 const toSettings = (row) => ({
   mode: row.mode,
@@ -18,19 +30,29 @@ const toSettings = (row) => ({
   growLight: Boolean(row.grow_light),
   waterPump: Boolean(row.water_pump),
   camera: Boolean(row.camera),
+  fan: Boolean(row.fan),
+  lightOnTime: clockTime(row.light_on_time),
+  lightOffTime: clockTime(row.light_off_time),
+  fanTemp: row.fan_temp,
   cameraOffMinutes: row.camera_off_minutes,
   // วินาทีที่เหลือก่อนปิด webcam (null = ไม่ได้ตั้ง) · คิดใน MySQL ไม่ต้องสนเขตเวลาของ DATETIME
   cameraOffIn: row.camera_off_in,
   updatedAt: row.updated_at.toISOString(),
 });
 
-// ฐานข้อมูลที่สร้างก่อนมีตัวตั้งเวลาปิด webcam ยังไม่มีคอลัมน์เหล่านี้: เพิ่มให้ครั้งเดียวตอนเรียกครั้งแรก
+// ฐานข้อมูลที่สร้างก่อนมีตัวตั้งเวลาปิด webcam / พัดลม / ตั้งค่าไฟและพัดลม ยังไม่มีคอลัมน์เหล่านี้: เพิ่มให้ครั้งเดียวตอนเรียกครั้งแรก
 let columnsReady = null;
 function ensureColumns() {
   columnsReady ??= (async () => {
     for (const sql of [
       "ALTER TABLE device_settings ADD COLUMN camera_off_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0",
       "ALTER TABLE device_settings ADD COLUMN camera_off_at DATETIME NULL",
+      "ALTER TABLE device_settings ADD COLUMN fan BOOLEAN NOT NULL DEFAULT FALSE",
+      "ALTER TABLE device_settings ADD COLUMN light_on_time TIME NULL",
+      "ALTER TABLE device_settings ADD COLUMN light_off_time TIME NULL",
+      "ALTER TABLE device_settings ADD COLUMN light_on_seconds INT UNSIGNED NOT NULL DEFAULT 0",
+      "ALTER TABLE device_settings ADD COLUMN light_off_seconds INT UNSIGNED NOT NULL DEFAULT 0",
+      "ALTER TABLE device_settings ADD COLUMN fan_temp TINYINT UNSIGNED NOT NULL DEFAULT 35",
     ])
       await pool.execute(sql).catch((err) => {
         if (err.code !== "ER_DUP_FIELDNAME") throw err;
@@ -71,8 +93,8 @@ export async function updateSettings(deviceId, body) {
   const current = await getSettings(deviceId);
   if (!current) return { settings: null };
   const mode = body.mode ?? current.mode;
-  if (mode === "auto" && ("growLight" in body || "waterPump" in body))
-    return { error: "เปลี่ยนเป็นโหมด MANUAL ก่อนควบคุม Grow Light หรือ Pump" };
+  if (mode === "auto" && ("growLight" in body || "waterPump" in body || "fan" in body))
+    return { error: "เปลี่ยนเป็นโหมด MANUAL ก่อนควบคุม Grow Light, Pump หรือ Fan" };
 
   const sets = keys.map((key) => `${FIELDS[key][0]} = ?`);
   const values = keys.map((key) => body[key]);

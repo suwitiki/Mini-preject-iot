@@ -9,6 +9,10 @@ const deviceState = {
   growLight: true,
   waterPump: false,
   camera: true,
+  fan: false, // พัดลม: AUTO = บอร์ดเปิดเองเมื่อเกิน fanTemp · MANUAL = ตามปุ่ม
+  lightOnTime: null, // AUTO: เวลาเปิดไฟ "HH:MM" ทุกวัน (null = ไม่ตั้ง)
+  lightOffTime: null, // AUTO: เวลาปิดไฟ "HH:MM" ทุกวัน
+  fanTemp: 35, // AUTO: เปิดพัดลมเมื่ออุณหภูมิเกิน (°C)
   cameraOffMinutes: 0, // ปิด webcam เองหลังเปิดครบกี่นาที (0 = ไม่ปิด)
   cameraOffIn: null, // วินาทีที่เหลือก่อนปิด (เซิร์ฟเวอร์คิดให้)
 };
@@ -16,40 +20,48 @@ const deviceState = {
 let loginUser = null;
 function setLoginUser(user) {
   loginUser = user;
-  renderLoginStatus();
   window.dispatchEvent(new Event("authchange"));
-}
-// ช่อง Login ใน DEVICE STATUS หน้า Home: ชื่อผู้ใช้ที่ login อยู่ + ไฟเขียว/แดง
-function renderLoginStatus() {
-  const badge = document.querySelector('[data-device="login"] b');
-  document.getElementById("homeLoginLabel").textContent = loginUser ? "Login: " + loginUser : "Login";
-  badge.className = loginUser ? "on" : "off";
-  badge.querySelector(".sr-only").textContent = loginUser ? "LOGGED IN" : "LOGGED OUT";
 }
 const deviceQuery = () =>
   "deviceId=" + encodeURIComponent(window.analyticsConfig.deviceId);
 
+// สถานะจริงของปั๊ม / ไฟ / พัดลม จากบอร์ด (bridge.py -> api/board/state) ไม่เก็บลงฐานข้อมูล
+// null = อ่านไม่ได้ (ไม่ได้เปิด start-bridge.cmd หรือบอร์ดหลุด) -> แสดงค่าที่ตั้งไว้แทน
+let boardState = null;
+const actualOn = (key) => (boardState && key in boardState ? boardState[key] : deviceState[key]);
+
+// ปุ่ม DEVICE STATUS หน้า Home ใช้ deviceState เดียวกับหน้า Devices (devices.js วาดใหม่จาก deviceschange)
+// ไฟเขียว/แดงบนปุ่ม = สถานะจริงจากบอร์ด (AUTO บอร์ดเปิด/ปิดเองได้ ไม่ตรงกับปุ่มที่กดไว้)
 function syncDevices() {
+  const auto = deviceState.mode === "auto";
+  const mode = $("#homeDeviceMode");
+  mode.textContent = deviceState.mode.toUpperCase() + (boardState || Api.demo ? "" : " · OFFLINE");
+  mode.title = boardState ? "ตั้งโหมดที่หน้า Devices" : "ยังไม่ได้เชื่อมต่อบอร์ด — เปิด start-bridge.cmd";
   document.querySelectorAll("[data-device]").forEach((button) => {
     const key = button.dataset.device;
-    if (key === "login") return;
-    const on = deviceState[key],
-      badge = button.querySelector("b");
+    const on = actualOn(key),
+      badge = button.querySelector("b"),
+      locked = key !== "camera" && auto;
     if (badge) {
       badge.className = on ? "on" : "off";
       badge.querySelector(".sr-only").textContent = on ? "ON" : "OFF";
     }
     button.setAttribute("aria-pressed", String(on));
+    // โหมด AUTO: ยังกดได้ (ขึ้นข้อความแนะนำ) แต่แสดงว่าล็อกอยู่
+    button.classList.toggle("locked", locked);
+    button.title = locked ? "โหมด AUTO · เลือก MANUAL ที่หน้า Devices เพื่อสั่งเปิด/ปิด" : "กดเพื่อเปิด/ปิด";
   });
 
   // ข้อความและภาพกล้องใช้สถานะเดียวกับ Devices
   $("#statusDevices").innerText =
     "Grow Light = " +
-    (deviceState.growLight ? "ON" : "OFF") +
+    (actualOn("growLight") ? "ON" : "OFF") +
     "\nPump Water = " +
-    (deviceState.waterPump ? "ON" : "OFF") +
+    (actualOn("waterPump") ? "ON" : "OFF") +
     "\nCamera = " +
-    (deviceState.camera ? "ON" : "OFF");
+    (deviceState.camera ? "ON" : "OFF") +
+    "\nFan = " +
+    (actualOn("fan") ? "ON" : "OFF");
   $("#cameraPreview").hidden = !deviceState.camera;
   $("#cameraOff").hidden = deviceState.camera;
   scheduleCameraOff();
@@ -66,33 +78,61 @@ function scheduleCameraOff() {
 }
 
 // เปลี่ยนบนหน้าจอทันที แล้วบันทึกลงเซิร์ฟเวอร์ ถ้าไม่สำเร็จจะคืนค่าเดิม
+// กดรัว ๆ: ส่งทีละคำขอตามลำดับที่กด (saveQueue) ฐานข้อมูลจึงได้ค่าของครั้งสุดท้ายเสมอ
+// และใช้คำตอบจากเซิร์ฟเวอร์เฉพาะของครั้งล่าสุด (saveVersion) ปุ่มจึงไม่เด้งกลับเป็นค่าเก่า
+let saveQueue = Promise.resolve(),
+  saveVersion = 0,
+  savesPending = 0;
 async function saveSettings(changes) {
-  const before = { ...deviceState };
+  const before = {};
+  for (const key in changes) before[key] = deviceState[key];
   Object.assign(deviceState, changes);
+  const version = ++saveVersion;
   syncDevices();
   if (Api.demo) return true;
+  savesPending++;
+  const request = saveQueue.then(() => Api.patch("settings?" + deviceQuery(), changes));
+  saveQueue = request.catch(() => {});
   try {
-    Object.assign(deviceState, await Api.patch("settings?" + deviceQuery(), changes));
-    syncDevices();
+    const saved = await request;
+    if (version === saveVersion) Object.assign(deviceState, saved);
     return true;
   } catch (error) {
-    Object.assign(deviceState, before);
-    syncDevices();
+    // คืนเฉพาะค่าที่คำขอนี้เปลี่ยน และเฉพาะเมื่อยังไม่มีการกดใหม่ทับ
+    if (version === saveVersion) Object.assign(deviceState, before);
     toast("บันทึกไม่สำเร็จ: " + error.message);
     return false;
+  } finally {
+    savesPending--;
+    syncDevices();
   }
 }
 
 function toggleDevice(key) {
-  if (key === "login") {
-    toast(loginUser ? "Login เป็น " + loginUser + " อยู่ · ออกจากระบบได้ที่หน้า Devices" : "ยังไม่ได้ login");
-    return;
-  }
   if (key !== "camera" && deviceState.mode === "auto") {
     toast("เลือก MANUAL ที่หน้า Devices ก่อนควบคุมอุปกรณ์");
     return;
   }
   saveSettings({ [key]: !deviceState[key] });
+  // บอร์ดทำตามภายใน ~1 วินาที: อ่านสถานะจริงทันทีไม่ต้องรอรอบ 2 วินาที
+  setTimeout(refreshBoard, 1200);
+}
+
+// อ่านสถานะจริงทุก 2 วินาที (ใช้ fetch ตรง ไม่ผ่าน Api เพื่อไม่ให้ console เต็มไปด้วย log)
+async function refreshBoard() {
+  if (Api.demo || !connected()) return;
+  let next = null;
+  try {
+    const response = await fetch("api/board/state", { cache: "no-store" });
+    const state = response.ok ? await response.json() : null;
+    if (state && state.connected) next = state;
+  } catch {
+    // bridge ไม่ได้รัน: แสดงค่าที่ตั้งไว้ + OFFLINE
+  }
+  if (JSON.stringify(next) !== JSON.stringify(boardState)) {
+    boardState = next;
+    syncDevices();
+  }
 }
 
 // ---------- ข้อมูล Dashboard จากฐานข้อมูล (รีเฟรชทุก 30 วินาที) ----------
@@ -109,14 +149,16 @@ function renderSensors(reading) {
 let dashboardFailed = false;
 async function refreshDashboard() {
   if (Api.demo || !connected()) return;
-  const query = deviceQuery();
+  const query = deviceQuery(),
+    version = saveVersion;
   try {
     const [latest, settings] = await Promise.all([
       Api.get("latest?" + query),
       Api.get("settings?" + query),
     ]);
     renderSensors(latest.reading);
-    Object.assign(deviceState, settings);
+    // มีการกดปุ่มระหว่างโหลด = ค่าที่โหลดมาเก่าแล้ว ไม่เอามาทับ
+    if (version === saveVersion && !savesPending) Object.assign(deviceState, settings);
     dashboardFailed = false;
     syncDevices();
     refreshPlant();
@@ -348,8 +390,8 @@ setInterval(() => {
   connected() ? renderClock() : updateAuthClock();
 }, 1000);
 setInterval(refreshDashboard, 30000);
+setInterval(refreshBoard, 2000);
 loginUser = sessionStorage.getItem("sunflowerUser");
-renderLoginStatus();
 connected() ? showDashboard() : showLogin();
 
 // แจ้งหน้าอื่นวาดใหม่เมื่อ Kanit โหลดเสร็จ

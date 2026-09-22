@@ -31,10 +31,13 @@ TFT_eTouch<TFT_eSPI> touch(
 // SENSOR DATA
 // =====================================================
 
-float temperature = 0.0;
-float humidity = 0.0;
-float lux = 0.0;
-int soil = 0;
+// ค่าจากฐานข้อมูล (bridge.py -> UNO Q -> Serial)
+// -1 = ยังไม่มีข้อมูล (จอแสดง --)
+
+float temperature = -1;
+float soil = -1;
+float height = -1;
+int day = -1;
 
 String receivedData = "";
 
@@ -48,9 +51,11 @@ unsigned long lastPageChange = 0;
 const unsigned long pageInterval = 5000; // 5 วินาที
 // 0 = HOME
 // 1 = TEMPERATURE
-// 2 = HUMIDITY
-// 3 = LIGHT
-// 4 = SOIL
+// 2 = SOIL
+// 3 = HEIGHT
+// 4 = DAY
+
+const int LAST_PAGE = 4;
 
 // =====================================================
 // TOUCH DELAY
@@ -71,6 +76,9 @@ void setup()
   // ---------------------------------------------------
 
   Serial.begin(115200);
+
+  // readStringUntil ไม่ค้างรอนาน (จอ / ปุ่มสัมผัสยังลื่น)
+  Serial.setTimeout(100);
 
   delay(1000);
 
@@ -128,6 +136,18 @@ void loop()
 // =====================================================
 // RECEIVE DATA FROM UNO Q
 // =====================================================
+//
+// รูปแบบ (Arduinounoqtest.ino ส่งทุก 10 วินาที):
+//
+// SCREEN,temperature,soil,height,day
+//
+// ตัวอย่าง:
+//
+// SCREEN,24.83,87.00,5.50,3
+//
+// บรรทัดอื่นจาก UNO Q (ข้อความ debug) ไม่สนใจ
+//
+// =====================================================
 
 void receiveSensorData()
 {
@@ -137,14 +157,22 @@ void receiveSensorData()
 
     receivedData.trim();
 
+    if (!receivedData.startsWith("SCREEN,"))
+      return;
+
     Serial.print("Received: ");
     Serial.println(receivedData);
 
     // -------------------------------------------------
-    // หา comma
+    // หา comma (หลัง SCREEN,)
     // -------------------------------------------------
 
-    int p1 = receivedData.indexOf(',');
+    int p0 = receivedData.indexOf(',');
+
+    int p1 = receivedData.indexOf(
+      ',',
+      p0 + 1
+    );
 
     int p2 = receivedData.indexOf(
       ',',
@@ -161,7 +189,7 @@ void receiveSensorData()
     // -------------------------------------------------
 
     if (
-      p1 > 0 &&
+      p1 > p0 &&
       p2 > p1 &&
       p3 > p2
     )
@@ -169,23 +197,23 @@ void receiveSensorData()
       // Temperature
       temperature =
         receivedData
-        .substring(0, p1)
-        .toFloat();
-
-      // Humidity
-      humidity =
-        receivedData
-        .substring(p1 + 1, p2)
-        .toFloat();
-
-      // Light
-      lux =
-        receivedData
-        .substring(p2 + 1, p3)
+        .substring(p0 + 1, p1)
         .toFloat();
 
       // Soil
       soil =
+        receivedData
+        .substring(p1 + 1, p2)
+        .toFloat();
+
+      // Height
+      height =
+        receivedData
+        .substring(p2 + 1, p3)
+        .toFloat();
+
+      // Day
+      day =
         receivedData
         .substring(p3 + 1)
         .toInt();
@@ -200,16 +228,16 @@ void receiveSensorData()
       Serial.print(temperature);
       Serial.println(" C");
 
-      Serial.print("Humidity    : ");
-      Serial.print(humidity);
+      Serial.print("Soil        : ");
+      Serial.print(soil);
       Serial.println(" %");
 
-      Serial.print("Light       : ");
-      Serial.print(lux);
-      Serial.println(" lux");
+      Serial.print("Height      : ");
+      Serial.print(height);
+      Serial.println(" cm");
 
-      Serial.print("Soil        : ");
-      Serial.println(soil);
+      Serial.print("Day         : ");
+      Serial.println(day);
 
       Serial.println("-------------------------");
 
@@ -254,7 +282,7 @@ void checkTouch()
   {
     currentPage++;
 
-    if (currentPage > 4)
+    if (currentPage > LAST_PAGE)
       currentPage = 0;
   }
 
@@ -267,7 +295,7 @@ void checkTouch()
     currentPage--;
 
     if (currentPage < 0)
-      currentPage = 4;
+      currentPage = LAST_PAGE;
   }
 
   drawPage();
@@ -284,7 +312,7 @@ void autoSlide()
   {
     currentPage++;
 
-    if (currentPage > 4)
+    if (currentPage > LAST_PAGE)
       currentPage = 0;
 
     drawPage();
@@ -320,17 +348,17 @@ void drawPage()
 
   else if (currentPage == 2)
   {
-    drawHumidity();
+    drawSoil();
   }
 
   else if (currentPage == 3)
   {
-    drawLight();
+    drawHeight();
   }
 
   else if (currentPage == 4)
   {
-    drawSoil();
+    drawDay();
   }
 
   // ---------------------------------------------------
@@ -433,83 +461,7 @@ void drawTemperature()
 
   tft.println("TEMPERATURE");
 
-  tft.setTextSize(4);
-
-  tft.setCursor(120, 145);
-
-  tft.print(temperature, 1);
-
-  tft.setTextSize(2);
-
-  tft.print(" C");
-}
-
-
-// =====================================================
-// HUMIDITY PAGE
-// =====================================================
-
-void drawHumidity()
-{
-  drawDropIcon(
-    160,
-    62
-  );
-
-  tft.setTextColor(
-    TFT_CYAN,
-    TFT_BLACK
-  );
-
-  tft.setTextSize(2);
-
-  tft.setCursor(110, 110);
-
-  tft.println("HUMIDITY");
-
-  tft.setTextSize(4);
-
-  tft.setCursor(120, 145);
-
-  tft.print(humidity, 1);
-
-  tft.setTextSize(2);
-
-  tft.print(" %");
-}
-
-
-// =====================================================
-// LIGHT PAGE
-// =====================================================
-
-void drawLight()
-{
-  drawSunIcon(
-    160,
-    70
-  );
-
-  tft.setTextColor(
-    TFT_ORANGE,
-    TFT_BLACK
-  );
-
-  tft.setTextSize(2);
-
-  tft.setCursor(135, 110);
-
-  tft.println("LIGHT");
-
-  tft.setTextSize(4);
-
-  tft.setCursor(120, 145);
-
-  tft.print(lux, 0);
-
-  tft.setTextSize(2);
-
-  tft.print(" lux");
+  drawValue(temperature, 1, " C");
 }
 
 
@@ -535,12 +487,98 @@ void drawSoil()
 
   tft.println("SOIL");
 
+  drawValue(soil, 0, " %");
+}
+
+
+// =====================================================
+// HEIGHT PAGE
+// =====================================================
+
+void drawHeight()
+{
+  drawRulerIcon(
+    160,
+    65
+  );
+
+  tft.setTextColor(
+    TFT_CYAN,
+    TFT_BLACK
+  );
+
+  tft.setTextSize(2);
+
+  tft.setCursor(125, 110);
+
+  tft.println("HEIGHT");
+
+  drawValue(height, 1, " cm");
+}
+
+
+// =====================================================
+// DAY PAGE
+// =====================================================
+
+void drawDay()
+{
+  drawCalendarIcon(
+    160,
+    65
+  );
+
+  tft.setTextColor(
+    TFT_ORANGE,
+    TFT_BLACK
+  );
+
+  tft.setTextSize(2);
+
+  tft.setCursor(142, 110);
+
+  tft.println("DAY");
+
+  tft.setTextSize(4);
+
+  tft.setCursor(135, 145);
+
+  if (day < 0)
+  {
+    tft.print("--");
+  }
+  else
+  {
+    tft.print(day);
+  }
+}
+
+
+// =====================================================
+// VALUE (ตัวเลขใหญ่ + หน่วย · -1 = ยังไม่มีข้อมูล)
+// =====================================================
+
+void drawValue(
+  float value,
+  int decimals,
+  const char* unit
+)
+{
   tft.setTextSize(4);
 
   tft.setCursor(120, 145);
 
-  tft.println(soil);
+  if (value < 0)
+  {
+    tft.print("--");
+    return;
+  }
 
+  tft.print(value, decimals);
+
+  tft.setTextSize(2);
+
+  tft.print(unit);
 }
 
 // =====================================================
@@ -572,7 +610,9 @@ void drawNavigation()
 
   tft.print(currentPage);
 
-  tft.print("/4");
+  tft.print("/");
+
+  tft.print(LAST_PAGE);
 
   // -----------------------------------------------
   // RIGHT
@@ -627,122 +667,84 @@ void drawThermometerIcon(
 
 
 // =====================================================
-// WATER DROP ICON
+// RULER ICON
 // =====================================================
 
-void drawDropIcon(
+void drawRulerIcon(
   int cx,
   int cy
 )
 {
-  // Drop outline
-  tft.drawCircle(
-    cx,
-    cy + 8,
-    14,
+  // Body
+  tft.drawRect(
+    cx - 8,
+    cy - 22,
+    16,
+    44,
     TFT_CYAN
   );
 
-  tft.fillTriangle(
-    cx,
-    cy - 20,
-    cx - 14,
-    cy + 5,
-    cx + 14,
-    cy + 5,
-    TFT_CYAN
-  );
+  // Marks (ยาวสลับสั้น)
+  for (int i = 0; i < 5; i++)
+  {
+    int y = cy - 16 + i * 8;
 
-  tft.fillCircle(
-    cx,
-    cy + 8,
-    8,
-    TFT_BLUE
-  );
+    tft.drawLine(
+      cx - 8,
+      y,
+      cx - (i % 2 == 0 ? 0 : 3),
+      y,
+      TFT_CYAN
+    );
+  }
 }
 
 
 // =====================================================
-// SUN ICON
+// CALENDAR ICON
 // =====================================================
 
-void drawSunIcon(
+void drawCalendarIcon(
   int cx,
   int cy
 )
 {
-  // Center
-  tft.fillCircle(
-    cx,
-    cy,
-    14,
-    TFT_ORANGE
-  );
-
-  // Rays
-  tft.drawLine(
-    cx,
-    cy - 28,
-    cx,
-    cy - 18,
-    TFT_ORANGE
-  );
-
-  tft.drawLine(
-    cx,
-    cy + 18,
-    cx,
-    cy + 28,
-    TFT_ORANGE
-  );
-
-  tft.drawLine(
-    cx - 28,
-    cy,
+  // Page
+  tft.drawRect(
     cx - 18,
-    cy,
+    cy - 16,
+    36,
+    34,
     TFT_ORANGE
   );
 
-  tft.drawLine(
-    cx + 18,
-    cy,
-    cx + 28,
-    cy,
+  // Top bar
+  tft.fillRect(
+    cx - 18,
+    cy - 16,
+    36,
+    9,
     TFT_ORANGE
   );
 
-  tft.drawLine(
-    cx - 20,
-    cy - 20,
-    cx - 13,
-    cy - 13,
-    TFT_ORANGE
-  );
+  // Rings
+  tft.fillRect(cx - 10, cy - 21, 3, 7, TFT_ORANGE);
+  tft.fillRect(cx + 7, cy - 21, 3, 7, TFT_ORANGE);
 
-  tft.drawLine(
-    cx + 13,
-    cy - 13,
-    cx + 20,
-    cy - 20,
-    TFT_ORANGE
-  );
-
-  tft.drawLine(
-    cx - 20,
-    cy + 20,
-    cx - 13,
-    cy + 13,
-    TFT_ORANGE
-  );
-
-  tft.drawLine(
-    cx + 13,
-    cy + 13,
-    cx + 20,
-    cy + 20,
-    TFT_ORANGE
-  );
+  // Days
+  for (int r = 0; r < 2; r++)
+  {
+    for (int c = 0; c < 3; c++)
+    {
+      tft.fillRect(
+        cx - 12 + c * 10,
+        cy - 2 + r * 9,
+        5,
+        5,
+        TFT_ORANGE
+      );
+    }
+  }
 }
 
 
