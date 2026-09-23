@@ -222,6 +222,10 @@ void loop() {
 
     Serial.println("WEB         : LOST -> AUTO");
 
+    // ไฟดับทุกโหมด: ไฟมาจากคำสั่ง light ของ bridge.py (บอร์ดไม่มีนาฬิกา คิดเวลาเองไม่ได้)
+    // ไม่ปิดที่นี่ = ไฟค้างสถานะเดิมตลอดจนกว่าเว็บจะกลับมา (กดปิดตอนสายหลุด ไฟก็ไม่ดับ)
+    setLight(false, "Web lost, no light timer");
+
     if (manualMode) {
 
       manualMode = false;

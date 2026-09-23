@@ -98,6 +98,73 @@
     if (event.key === "Escape" && body.classList.contains("zoomed")) overlay(false);
   });
 
+  // แจ้งเตือนกลางบนจอเมื่อกล้องจับภาพพืชไม่ได้ (อ่าน api/vision/status เฉพาะตอนดูภาพสดจาก height_service)
+  // ต้องหาไม่เจอติดกัน MISS_POLLS ครั้งจึงขึ้น กันเด้งแวบๆ · กด ✕ = ซ่อนจนกว่าจะจับพืชได้แล้วหลุดอีกรอบ
+  const MISS_POLLS = 2;
+  const alert = document.createElement("div");
+  alert.className = "plant-alert";
+  alert.setAttribute("role", "alert");
+  alert.hidden = true;
+  alert.innerHTML = `
+    <svg class="plant-alert-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2Zm1 15h-2v-2h2v2Zm0-4h-2V9h2v4Z"/></svg>
+    <span class="plant-alert-text">กล้องจับภาพพืชไม่ได้ — ตรวจว่ามีสิ่งกีดขวางหรือแสงสว่าง</span>
+    <button type="button" class="plant-alert-close" aria-label="ปิดการแจ้งเตือน">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>`;
+  document.body.appendChild(alert);
+  let misses = 0,
+    dismissed = false,
+    alertTimer = null;
+
+  function showAlert(on) {
+    if (on === !alert.hidden) return;
+    if (on) {
+      alert.hidden = false;
+      requestAnimationFrame(() => alert.classList.add("show"));
+    } else {
+      alert.classList.remove("show");
+      setTimeout(() => !alert.classList.contains("show") && (alert.hidden = true), 250);
+    }
+  }
+  alert.querySelector(".plant-alert-close").addEventListener("click", () => {
+    dismissed = true;
+    showAlert(false);
+  });
+
+  async function checkPlant() {
+    if (img.dataset.live !== "true" || !img.src.includes(SOURCES[0])) {
+      misses = 0;
+      return showAlert(false);
+    }
+    let status;
+    try {
+      const response = await fetch("api/vision/status", { cache: "no-store" });
+      if (!response.ok) return;
+      status = await response.json();
+    } catch {
+      return; // height_service ไม่ได้รัน: camera.js สลับไปภาพสดธรรมดาเอง ไม่ต้องเตือนเรื่องพืช
+    }
+    if (!status.frame) return; // ยังไม่ได้รับภาพ = ยังบอกไม่ได้ว่าเจอหรือไม่เจอ
+    if (status.pixelHeight === null) misses++;
+    else {
+      misses = 0;
+      dismissed = false;
+    }
+    showAlert(misses >= MISS_POLLS && !dismissed);
+  }
+
+  function watchPlant() {
+    const live = img.dataset.live === "true";
+    if (live === Boolean(alertTimer)) return;
+    clearInterval(alertTimer);
+    alertTimer = live ? setInterval(checkPlant, 3000) : null;
+    if (!live) {
+      misses = 0;
+      showAlert(false);
+    }
+  }
+  new MutationObserver(watchPlant).observe(img, { attributes: true, attributeFilter: ["data-live"] });
+
   window.addEventListener("deviceschange", update);
   window.addEventListener("routechange", update);
   // เข้า/ออกหน้า Connect

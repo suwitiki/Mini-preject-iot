@@ -41,7 +41,8 @@ function syncDevices() {
     const key = button.dataset.device;
     const on = actualOn(key),
       badge = button.querySelector("b"),
-      locked = key !== "camera" && auto;
+      locked = key !== "camera" && auto,
+      cooling = deviceCoolingDown(key);
     if (badge) {
       badge.className = on ? "on" : "off";
       badge.querySelector(".sr-only").textContent = on ? "ON" : "OFF";
@@ -49,7 +50,13 @@ function syncDevices() {
     button.setAttribute("aria-pressed", String(on));
     // โหมด AUTO: ยังกดได้ (ขึ้นข้อความแนะนำ) แต่แสดงว่าล็อกอยู่
     button.classList.toggle("locked", locked);
-    button.title = locked ? "โหมด AUTO · เลือก MANUAL ที่หน้า Devices เพื่อสั่งเปิด/ปิด" : "กดเพื่อเปิด/ปิด";
+    // ระหว่างหน่วงหลังกด: ปุ่มจาง กดไม่ได้ จนกว่าบอร์ดจะตอบสถานะจริงกลับมา
+    button.classList.toggle("cooling", cooling);
+    button.title = locked
+      ? "โหมด AUTO · เลือก MANUAL ที่หน้า Devices เพื่อสั่งเปิด/ปิด"
+      : cooling
+        ? "กำลังส่งคำสั่ง… รอสักครู่"
+        : "กดเพื่อเปิด/ปิด";
   });
 
   // ข้อความและภาพกล้องใช้สถานะเดียวกับ Devices
@@ -108,11 +115,29 @@ async function saveSettings(changes) {
   }
 }
 
+// หน่วงหลังกดปุ่มอุปกรณ์: กันกดรัว ๆ และกันส่งคำสั่งถี่เกินไปจนบอร์ดตามไม่ทัน
+// ระหว่างหน่วง ปุ่มทั้งหน้า Home และหน้า Devices ของอุปกรณ์ตัวนั้นจะกดไม่ได้
+const TOGGLE_COOLDOWN_MS = 1500;
+const toggleCooldownUntil = {}; // key -> เวลาที่กดได้อีกครั้ง (ms)
+const toggleCooldownTimers = {};
+const deviceCoolingDown = (key) => (toggleCooldownUntil[key] || 0) > Date.now();
+
+function startToggleCooldown(key) {
+  toggleCooldownUntil[key] = Date.now() + TOGGLE_COOLDOWN_MS;
+  clearTimeout(toggleCooldownTimers[key]);
+  toggleCooldownTimers[key] = setTimeout(() => {
+    delete toggleCooldownUntil[key];
+    syncDevices();
+  }, TOGGLE_COOLDOWN_MS);
+}
+
 function toggleDevice(key) {
   if (key !== "camera" && deviceState.mode === "auto") {
     toast("เลือก MANUAL ที่หน้า Devices ก่อนควบคุมอุปกรณ์");
     return;
   }
+  if (deviceCoolingDown(key)) return; // กดซ้ำระหว่างหน่วง: ไม่ส่งคำสั่งใหม่
+  startToggleCooldown(key);
   saveSettings({ [key]: !deviceState[key] });
   // บอร์ดทำตามภายใน ~1 วินาที: อ่านสถานะจริงทันทีไม่ต้องรอรอบ 2 วินาที
   setTimeout(refreshBoard, 1200);

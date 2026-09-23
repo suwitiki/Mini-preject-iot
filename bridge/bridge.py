@@ -18,7 +18,8 @@ UNO Q: Serial ของ sketch ออกขา D0/D1 (ไปจอ ESP32) ไม
   AUTO: ตั้งเวลาไฟตามนาฬิกาของคอมนี้ ทุกวัน light_on_time <= ตอนนี้ < light_off_time
         (ปิดก่อนเปิด = ข้ามเที่ยงคืน · ไม่ได้ตั้งครบทั้งคู่ = ดับ)
         คิดที่นี่ (บอร์ดไม่มีนาฬิกา) · พัดลม = บอร์ดเทียบ fan_temp เอง
-  และส่งซ้ำทุก 5 วินาที (บอร์ดไม่ได้ยินเกิน 60 วินาที = กลับเป็น AUTO เอง)
+  และส่งซ้ำทุก 5 วินาที (บอร์ดไม่ได้ยินเกิน 60 วินาที = ไฟดับ + กลับเป็น AUTO เอง)
+  เทียบคำสั่งกับ relay_state ทุกรอบ: ส่งไปแล้ว 2 วินาทีรีเลย์ยังไม่ตรง = คำสั่งหาย ส่งซ้ำและบันทึกลง log
 
 ฐานข้อมูล: DB_* จากไฟล์ .env โฟลเดอร์หลัก (Ai/growth_db.py อ่านให้) · DEVICE_ID ไม่ตั้ง = sunflower-01
 adb: ใช้ตัวที่มากับ Arduino IDE เอง · ตั้ง ADB=<path> ถ้าอยู่ที่อื่น
@@ -51,6 +52,7 @@ ROUTER_SOCKET = "/var/run/arduino-router.sock"
 LOCAL_PORT = 7500
 POLL_SECONDS = 0.5  # กดปุ่มบนเว็บ -> รีเลย์ทำงานภายใน ~1 วินาที (query ละ ~50 ms)
 RESEND_SECONDS = 5  # บอร์ดรีเซ็ต/แฟลชใหม่ได้ค่าคืนภายใน 5 วินาที · ต้องน้อยกว่า COMMAND_TIMEOUT (60 วินาที)
+VERIFY_SECONDS = 2  # ส่งคำสั่งแล้วรีเลย์ยังไม่ตรงภายในกี่วินาที = คำสั่งหาย ส่งซ้ำ (ต้องมากกว่า POLL_SECONDS)
 DISPLAY_SECONDS = 10  # ส่งข้อมูลให้จอ ESP32 ทุกกี่วินาที
 STATE_PORT = int(os.environ.get("BRIDGE_PORT", "8092"))  # หน้าเว็บอ่านสถานะจริงผ่าน nginx /api/board/
 STALE_SECONDS = 3  # บอร์ดไม่ตอบ relay_state เกินนี้ = หน้าเว็บแสดงว่าไม่ได้เชื่อมต่อ
@@ -216,6 +218,23 @@ class RelayState:
             return {"connected": False}
         # บิตเดียวกับ relayState() ใน Arduinounoqtest.ino · ชื่อเดียวกับ deviceState ในหน้าเว็บ
         return {"connected": True, "waterPump": bool(bits & 1), "growLight": bool(bits & 2), "fan": bool(bits & 4)}
+
+
+def state_mismatch(state, snapshot):
+    """คำสั่งล่าสุดไม่ตรงกับรีเลย์จริงตรงไหน (None = ตรงแล้ว หรือยังอ่านสถานะจริงไม่ได้)
+
+    ไฟ: ตรงเสมอทั้ง AUTO/MANUAL (AUTO บริดจ์คิดเวลาให้แล้วส่งไปเป็น light)
+    ปั๊ม/พัดลม: ดูเฉพาะ MANUAL เพราะ AUTO บอร์ดเปิด/ปิดเองตามดิน/อุณหภูมิ
+    ใช้จับกรณีคำสั่งหายกลางทาง (adb/arduino-router หลุดตอนกดปุ่ม) แล้วส่งซ้ำ"""
+    if not snapshot.get("connected"):
+        return None
+    mode, _threshold, light, pump, _duration, fan, _fan_temp = state
+    checks = [("Light", light, snapshot["growLight"])]
+    if mode == "manual":
+        checks += [("Pump", pump, snapshot["waterPump"]), ("Fan", fan, snapshot["fan"])]
+    on = lambda value: "ON" if value else "OFF"
+    differ = [f"{name} สั่ง {on(want)} แต่จริง {on(actual)}" for name, want, actual in checks if want != actual]
+    return " · ".join(differ) or None
 
 
 def describe(bits):
@@ -384,7 +403,9 @@ def bridge_loop(router, db, relays):
             log("อ่านค่าตั้งจากฐานข้อมูลไม่ได้:", error)
             db.reset()
             continue
-        if state != last_state or now - last_sent >= RESEND_SECONDS:
+        # ส่งไปแล้วแต่รีเลย์ไม่ตรง = คำสั่งหาย (ลิงก์หลุดตอนกด) ส่งซ้ำทันทีไม่ต้องรอครบ RESEND_SECONDS
+        mismatch = state_mismatch(state, relays.snapshot()) if now - last_sent >= VERIFY_SECONDS else None
+        if state != last_state or mismatch or now - last_sent >= RESEND_SECONDS:
             router.request("set_state", state)
             if state != last_state:
                 mode, threshold, light, pump, duration, fan, fan_temp = state
@@ -393,6 +414,8 @@ def bridge_loop(router, db, relays):
                     f"เว็บ -> บอร์ด: {mode.upper()} · Threshold {threshold}% · {duration}s · "
                     f"Light {on(light)} · Pump {on(pump)} · Fan {on(fan)} (AUTO > {fan_temp}°C)"
                 )
+            elif mismatch:
+                log("รีเลย์ไม่ตรงกับคำสั่ง:", mismatch, "· ส่ง set_state ซ้ำ")
             last_state, last_sent = state, now
 
 

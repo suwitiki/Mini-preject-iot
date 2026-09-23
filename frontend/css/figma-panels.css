@@ -77,6 +77,12 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* หน่วงหลังกด: รอบอร์ดตอบกลับก่อนจึงกดได้อีกครั้ง */
+.device-row.cooling {
+  opacity: 0.6;
+  cursor: progress;
+  pointer-events: none;
+}
 .device-mode {
   margin-left: auto;
   padding: 4px 12px;

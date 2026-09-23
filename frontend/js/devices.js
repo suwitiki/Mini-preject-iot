@@ -113,16 +113,28 @@
           : "AUTO · ยังไม่ได้ตั้งเวลา (ไฟดับ)";
       document.getElementById("fanHint").textContent = "AUTO · เปิดเมื่อเกิน " + deviceState.fanTemp + "°C";
     }
-    document.getElementById("controlNote").textContent = auto
-      ? "โหมด AUTO: ทำงานตามค่าในการ์ด Plant / Automation · เลือก MANUAL เพื่อสั่งเปิด/ปิดเอง"
-      : "โหมด MANUAL: ปุ่มที่นี่และ DEVICE STATUS หน้า Home สั่งอุปกรณ์ตัวเดียวกัน";
+    // ไม่ได้เชื่อมต่อบอร์ด = กดปุ่มได้แต่คำสั่งไปไม่ถึงรีเลย์ ต้องบอกให้เห็นชัด ไม่ใช่ขึ้น ON/OFF เฉย ๆ
+    const offline = !Api.demo && !boardState;
+    const note = document.getElementById("controlNote");
+    note.classList.toggle("warn", offline);
+    note.textContent = offline
+      ? "⚠ ยังไม่ได้เชื่อมต่อบอร์ด — เปิด start-bridge.cmd ก่อน มิฉะนั้นปุ่มจะบันทึกค่าไว้เฉย ๆ รีเลย์ไม่ทำงาน"
+      : auto
+        ? "โหมด AUTO: ทำงานตามค่าในการ์ด Plant / Automation · เลือก MANUAL เพื่อสั่งเปิด/ปิดเอง"
+        : "โหมด MANUAL: ปุ่มที่นี่และ DEVICE STATUS หน้า Home สั่งอุปกรณ์ตัวเดียวกัน";
     page.querySelectorAll("[data-control]").forEach((button) => {
       // AUTO: ปุ่มกดไม่ได้ แสดงสถานะจริงจากบอร์ดแทน · MANUAL: แสดงค่าที่กด
       const key = button.dataset.control,
-        on = auto && key !== "camera" ? actualOn(key) : deviceState[key];
+        // หน่วงหลังกด: ปิดปุ่มไว้ชั่วครู่ กันกดซ้ำและกันส่งคำสั่งถี่เกินไป
+        cooling = deviceCoolingDown(key),
+        locked = key !== "camera" && auto,
+        // ระหว่างหน่วง = แสดงค่าที่เพิ่งกด (กำลังส่ง) · พ้นหน่วงแล้ว = แสดงสถานะจริงจากบอร์ด
+        // คำสั่งไหนไปไม่ถึงรีเลย์ ปุ่มจะเด้งกลับให้เห็น ไม่ใช่ขึ้นค่าที่กดค้างไว้ทั้งที่ไฟยังติด
+        on = key === "camera" || cooling ? deviceState[key] : actualOn(key);
       button.setAttribute("aria-pressed", String(on));
-      button.disabled = key !== "camera" && auto;
-      button.title = button.disabled ? "เลือก MANUAL เพื่อควบคุมอุปกรณ์" : "";
+      button.disabled = locked || cooling;
+      button.classList.toggle("cooling", cooling);
+      button.title = locked ? "เลือก MANUAL เพื่อควบคุมอุปกรณ์" : cooling ? "กำลังส่งคำสั่ง… รอสักครู่" : "";
       button.querySelector(".control-label").textContent = on ? "ON" : "OFF";
     });
 

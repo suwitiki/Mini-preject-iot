@@ -125,6 +125,13 @@ img {
   background: none;
   color: var(--primary);
 }
+/* ตัวเลขใน Kanit กว้างไม่เท่ากัน ("1" แคบกว่า "0"): เวลาเดินแล้วป้ายกว้าง/แคบ ดันเมนูข้างๆ ขยับตาม
+   ให้ตัวเลขกว้างเท่ากัน + จองที่ไว้ 8 ตัว (HH:MM:SS) ป้ายจึงกว้างคงที่ */
+#lastUpdated {
+  display: inline-block;
+  min-width: 8ch;
+  font-variant-numeric: tabular-nums;
+}
 .auth-topbar .offline-pill {
   margin-left: auto;
 }
@@ -417,6 +424,71 @@ img {
 }
 .toast.show {
   opacity: 1;
+}
+/* แจ้งเตือนกลางบนจอ: กล้องจับภาพพืชไม่ได้ (camera.js) */
+.plant-alert {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 12px 12px 18px;
+  background: #fbe3e4;
+  color: #4a1519;
+  border: 1px solid #e8a0a6;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(122, 22, 32, 0.14);
+  font-size: 15px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translate(-50%, -12px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.plant-alert[hidden] {
+  display: none;
+}
+.plant-alert.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.plant-alert-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: #6b1d23;
+}
+.plant-alert-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.plant-alert-close:hover,
+.plant-alert-close:focus-visible {
+  background: rgba(107, 29, 35, 0.1);
+}
+.plant-alert-close svg {
+  width: 18px;
+  height: 18px;
+  stroke: #4a1519;
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plant-alert {
+    transition: none;
+  }
 }
 .sr-only {
   position: absolute;

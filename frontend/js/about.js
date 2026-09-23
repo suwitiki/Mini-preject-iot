@@ -9,6 +9,14 @@
     ["สุวิติ แก่นบุดดี", "67543206110-8", "https://www.instagram.com/sk4hxd?stkn=MWprdW1ha2Q2ZzEzMg%3D%3D&utm_source=qr"],
   ];
 
+  // ฟีเจอร์: [ชื่อ, คำอธิบายสั้น, path ของไอคอนเส้น (viewBox 24)]
+  const features = [
+    ["Monitoring", "อุณหภูมิ ความชื้น และแสง", '<path d="M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0z"/>'],
+    ["Auto control", "ปั๊มน้ำ ไฟปลูก และพัดลมอัตโนมัติ", '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'],
+    ["Live camera", "ภาพสดและวัดความสูงต้นไม้", '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>'],
+    ["Analytics & AI", "กราฟย้อนหลังและทำนายการเติบโต", '<path d="M4 4v16h16M8 15l3.5-4 3 2.5L19 8"/>'],
+  ];
+
   const page = document.createElement("main");
   page.id = "about";
   page.className = "about-page";
@@ -19,15 +27,20 @@
       <div class="about-card">
         <h2 id="projectTitle">About the project</h2>
         <p class="about-desc"><span>ระบบดูแลต้นไม้อัจฉริยะ</span><wbr><span>ที่เชื่อมเซนเซอร์เข้ากับแดชบอร์ดบนเว็บ</span> <span>เพื่อติดตามอุณหภูมิ ความชื้น และแสง</span> <span>พร้อมควบคุมปั๊มน้ำและไฟปลูกต้นไม้</span><wbr><span>แบบอัตโนมัติ</span> <span>รวมถึงวิเคราะห์แนวโน้มย้อนหลัง</span><wbr><span>ผ่านกราฟและสถิติ</span> <span>เพื่อให้ผู้ใช้เข้าใจสภาพของต้นไม้</span><wbr><span>ได้ดียิ่งขึ้น</span></p>
-        <p class="about-desc"><span>นอกจากการติดตามแล้ว</span> <span>ระบบยังควบคุมอุปกรณ์ได้อัตโนมัติ</span></p>
+        <p class="about-desc"><span>นอกจากการติดตามแล้ว</span> <span>ระบบยังควบคุมอุปกรณ์ได้อัตโนมัติ</span> <span>และใช้กล้องกับ AI</span><wbr><span>วัดความสูงและทำนายการเติบโตของต้นไม้</span></p>
       </div>
       <ul class="about-features">
-        <li>Real-time monitoring</li><li>Auto watering</li><li>History &amp; analytics</li><li>Live camera view</li>
+        ${features
+          .map(
+            ([title, desc, icon]) => `
+          <li>
+            <svg class="about-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
+            <strong>${title.replace("&", "&amp;")}</strong>
+            <span>${desc}</span>
+          </li>`,
+          )
+          .join("")}
       </ul>
-      <h2>How it works</h2>
-      <ol class="about-flow">
-        <li>Arduino</li><li>Backend API</li><li>Database</li><li class="current">Dashboard</li>
-      </ol>
     </section>
     <section class="about-team" aria-labelledby="teamTitle">
       <h2 id="teamTitle">DEVELOPED BY</h2>

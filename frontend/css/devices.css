@@ -118,6 +118,11 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* หน่วงหลังกด: ปุ่มกดไม่ได้ชั่วครู่ กันกดซ้ำและกันส่งคำสั่งถี่เกินไป */
+.setting-toggle.cooling {
+  opacity: 0.6;
+  cursor: progress;
+}
 .setting-row output {
   color: var(--muted);
 }
@@ -132,6 +137,11 @@
 .devices-note {
   font-size: 12px;
   color: var(--muted);
+}
+/* ไม่ได้เชื่อมต่อบอร์ด: คำสั่งไปไม่ถึงรีเลย์ ต้องเด่นกว่าข้อความปกติ */
+.devices-note.warn {
+  color: #b3261e;
+  font-weight: 600;
 }
 @media (max-width: 620px) {
   .settings-grid {

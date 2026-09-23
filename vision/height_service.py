@@ -45,7 +45,7 @@ CSV_PATH = ROOT / "data" / "heights.csv"
 CAPTURE_DIR = ROOT / "captures"
 AI_DIR = ROOT.parent / "Ai"
 MODEL_PATH = AI_DIR / "sunflower_poly_model.pkl"
-TARGET_CM = 10.0  # สูงถึงเท่านี้ = พร้อมเก็บเกี่ยว (ตรงกับ Ai/predict_poly.py)
+TARGET_CM = 10.0  # เป้าหมายสำรอง: ใช้เมื่อยังไม่ได้ตั้ง target_cm ในแผง HEIGHT SETUP (ตรงกับ Ai/predict_poly.py)
 PREDICT_DAYS = 3
 CSV_FIELDS = ["timestamp", "height_cm", "pixel_height", "cm_per_px", "mode", "source", "image"]
 
@@ -88,6 +88,8 @@ DEFAULT_CONFIG = {
     "max_gap_ratio": 0.05,
     # แคป + บันทึกอัตโนมัติทุกกี่นาที (0 = ปิด)
     "interval_min": 60,
+    # เป้าหมายความสูงของต้น (ซม.) · 0 = ไม่ตั้ง · วาดเป็นเส้นประเหนือเส้นฐานบนภาพสดและภาพที่แคปเก็บ
+    "target_cm": 0,
 }
 
 
@@ -281,6 +283,16 @@ def measure(frame, cfg, background):
     return result
 
 
+def target_line_y(cfg, m):
+    """เส้นเป้าหมาย: อยู่เหนือเส้นฐานเท่ากับ target_cm (None = ยังตั้งไม่ครบ ไม่มีสเกลหรือไม่มีเส้นฐาน)"""
+    target = cfg.get("target_cm") or 0
+    scale = cm_per_px(cfg)
+    base = cfg["baseline_y"] if cfg["baseline_y"] is not None else (m or {}).get("bottom")
+    if not target or not scale or base is None:
+        return None
+    return int(round(base - target / scale))
+
+
 def annotate(frame, cfg, m, height_cm, note="", px=None):
     view = frame.copy()
     h, w = view.shape[:2]
@@ -299,6 +311,18 @@ def annotate(frame, cfg, m, height_cm, note="", px=None):
     if m["px"]:
         cv2.line(view, (rx, m["top"]), (rx + rw, m["top"]), (0, 200, 255), 2)
         cv2.line(view, (rx, m["bottom"]), (rx + rw, m["bottom"]), (0, 200, 255), 2)
+
+    # เป้าหมายความสูง: เส้นประ (เส้นยอด/เส้นฐานเป็นเส้นทึบ จะได้ไม่สับสน) + ป้ายบอกว่าถึงหรือยัง
+    target_y = target_line_y(cfg, m)
+    if target_y is not None and 0 <= target_y < h:
+        reached = height_cm is not None and height_cm >= cfg["target_cm"]
+        color = (0, 220, 0) if reached else (255, 128, 0)
+        for x0 in range(0, w, 26):
+            cv2.line(view, (x0, target_y), (min(x0 + 14, w - 1), target_y), color, 2)
+        text = f"Target {cfg['target_cm']:.1f} cm" + (" - reached" if reached else "")
+        ty = target_y - 8 if target_y > 24 else target_y + 22
+        cv2.putText(view, text, (12, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
+        cv2.putText(view, text, (12, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
 
     scale = cm_per_px(cfg)
     if scale:
@@ -690,6 +714,10 @@ def validate_config(changes, cfg):
             if value not in ("box", "plant"):
                 raise BadRequest("mode ต้องเป็น box หรือ plant")
             out[key] = value
+        elif key == "target_cm":
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 200:
+                raise BadRequest("เป้าหมายความสูงต้องอยู่ระหว่าง 0–200 ซม. (0 = ไม่ตั้ง)")
+            out[key] = float(value)
         elif key == "interval_min":
             if not isinstance(value, int) or not 0 <= value <= 1440:
                 raise BadRequest("ช่วงเวลาแคปต้องอยู่ระหว่าง 0–1440 นาที")
@@ -819,12 +847,13 @@ def growth_row(day=None):
     return row, round(rate, 2)
 
 
-def predict(day=None):
+def predict(day=None, target=None):
     import pandas as pd
 
     row, rate = growth_row(day)  # ต้นรอบนี้
     model, trained_rows, mae = train_model()  # ทุกรอบปลูก
-    height, target = row["height"], TARGET_CM
+    # เป้าหมายที่ตั้งในแผง HEIGHT SETUP (ข้อ 5) · ยังไม่ได้ตั้ง (0/None) = ใช้ค่าสำรอง TARGET_CM
+    height, target = row["height"], float(target or 0) or TARGET_CM
     start = row["recorded_at"].date()
     days = list(range(row["day"] + 1, row["day"] + 1 + PREDICT_DAYS))
     heights = model.predict(pd.DataFrame({"Day": days}))
@@ -883,7 +912,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/predict":
             try:
                 day = parse_qs(url.query).get("day", [None])[0]
-                return self.send_json(200, predict(None if day in (None, "") else int(day)))
+                return self.send_json(
+                    200, predict(None if day in (None, "") else int(day), vision.cfg.get("target_cm")))
             except ValueError as err:  # BadRequest ด้วย
                 return self.send_json(400, {"error": str(err) if isinstance(err, BadRequest) else "day ต้องเป็นตัวเลข"})
             except RuntimeError as err:

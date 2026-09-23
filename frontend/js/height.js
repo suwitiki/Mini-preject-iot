@@ -77,15 +77,19 @@
           <button type="button" class="height-button" data-height-tool="roi">เลือกกรอบ</button>
           <button type="button" class="height-button secondary" id="heightRoiClear">ใช้ทั้งภาพ</button>
         </div>
+        <p class="height-step">5. เป้าหมายความสูงของต้นไม้</p>
+        <label class="height-field">ตั้งเป้า <input id="heightTargetCm" type="number" min="0" max="200" step="0.5" placeholder="0"> ซม.</label>
+        <div class="height-progress" id="heightTargetBar" hidden><span></span></div>
+        <p class="height-hint" id="heightTargetNote"></p>
       </div>
       <div>
-        <p class="height-step">5. แคปอัตโนมัติ</p>
+        <p class="height-step">6. แคปอัตโนมัติ</p>
         <label class="height-field">ทุก <select id="heightInterval">
           <option value="0">ปิด</option><option value="15">15 นาที</option><option value="30">30 นาที</option>
           <option value="60">1 ชั่วโมง</option><option value="180">3 ชั่วโมง</option><option value="360">6 ชั่วโมง</option><option value="1440">1 วัน</option>
         </select></label>
         <button type="button" class="height-button" id="heightCaptureHome">📷 แคปภาพ + วัดตอนนี้</button>
-        <p class="height-step">6. ปิด webcam อัตโนมัติ</p>
+        <p class="height-step">7. ปิด webcam อัตโนมัติ</p>
         <label class="height-field">หลังเปิด <input id="heightCameraOff" type="number" min="0" max="10080" step="1" placeholder="0"> นาที</label>
         <p class="height-hint">ใส่ 0 = ไม่ปิดเอง · สูงสุด 10080 นาที (7 วัน)</p>
         <p class="height-hint" id="heightCameraOffAt"></p>
@@ -123,6 +127,8 @@
     return data;
   }
 
+  const cmText = (cm) => Number(cm).toFixed(1).replace(/\.0$/, "");
+
   const timeLabel = (timestamp) =>
     new Date(timestamp).toLocaleString("th-TH", {
       day: "2-digit",
@@ -155,7 +161,9 @@
       right = w - 20,
       top = 12,
       bottom = h - 32;
-    const max = Math.max(5, Math.ceil(Math.max(...points.map((r) => r.heightCm)) / 5) * 5);
+    // เป้าหมายต้องอยู่ในกราฟด้วย ไม่งั้นเส้นเป้าหมายจะหลุดขอบบนตอนต้นยังเตี้ย
+    const target = status?.config?.target_cm || 0;
+    const max = Math.max(5, Math.ceil(Math.max(target, ...points.map((r) => r.heightCm)) / 5) * 5);
     const y = (v) => bottom - (v / max) * (bottom - top);
     // ต้นที่เลือก: แกน X = อายุต้น (Day 1 เริ่มที่ 0, เวลาในวันเลื่อนไปทางขวา) · กล้อง: แกน X = เวลา N วันล่าสุด
     const dayOf = (r) => {
@@ -192,6 +200,25 @@
       ctx.beginPath();
       ctx.arc(x(r), y(r.heightCm), 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // เส้นเป้าหมายความสูง (ตั้งในแผง HEIGHT SETUP ข้อ 5)
+    if (target) {
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#e07b00";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(left, y(target));
+      ctx.lineTo(right, y(target));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#e07b00";
+      ctx.font = "10px Kanit";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("เป้าหมาย " + cmText(target) + " cm", right, y(target) - 3);
+      ctx.restore();
     }
 
     ctx.textAlign = "center";
@@ -306,6 +333,40 @@
     setupPanel.querySelectorAll("[data-height-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.heightTool === tool)));
   }
 
+  // เป้าหมายความสูง: แถบความคืบหน้า + ข้อความ · เส้นประบนภาพวาดฝั่ง height_service (annotate)
+  let targetToasted = false;
+  function renderTarget() {
+    const target = status?.config?.target_cm || 0,
+      now = status?.heightCm ?? null,
+      bar = find("heightTargetBar"),
+      fill = bar.firstElementChild,
+      note = find("heightTargetNote");
+    bar.hidden = !target;
+    note.classList.toggle("done", Boolean(target && now !== null && now >= target));
+    if (!target) {
+      note.textContent = "ใส่ 0 = ไม่ตั้งเป้าหมาย · ตั้งแล้วจะขึ้นเส้นประบนภาพให้เห็นว่าต้องสูงถึงไหน";
+      targetToasted = false;
+      return;
+    }
+    if (now === null) {
+      fill.style.width = "0%";
+      note.textContent = `เป้าหมาย ${cmText(target)} ซม. · ยังวัดความสูงไม่ได้`;
+      return;
+    }
+    const percent = Math.max(0, Math.min(100, (now / target) * 100));
+    fill.style.width = percent.toFixed(0) + "%";
+    if (now >= target) {
+      note.textContent = `🎉 ถึงเป้าหมายแล้ว ${cmText(now)} / ${cmText(target)} ซม.`;
+      // เด้งบอกครั้งเดียวตอนถึงเป้า (ตกลงมาต่ำกว่าเป้าแล้วขึ้นใหม่จึงเด้งอีกครั้ง)
+      if (!targetToasted) toast(`ต้นไม้สูงถึงเป้าหมาย ${cmText(target)} ซม. แล้ว`);
+      targetToasted = true;
+    } else {
+      note.textContent =
+        `${cmText(now)} / ${cmText(target)} ซม. (${percent.toFixed(0)}%) · เหลืออีก ${cmText(target - now)} ซม.`;
+      targetToasted = false;
+    }
+  }
+
   function renderStatus() {
     if (!status) return;
     const cfg = status.config;
@@ -315,6 +376,8 @@
     find("heightBackground").hidden = cfg.mode !== "box";
     if (cfg.ruler && document.activeElement !== find("heightRulerCm")) find("heightRulerCm").value = cfg.ruler.cm;
     if (document.activeElement !== find("heightInterval")) find("heightInterval").value = String(cfg.interval_min);
+    if (document.activeElement !== find("heightTargetCm")) find("heightTargetCm").value = cmText(cfg.target_cm || 0);
+    renderTarget();
 
     const lines = [];
     if (tool === "ruler") lines.push(`คลิกจุดที่ ${points.length + 1} บนไม้บรรทัด`);
@@ -324,7 +387,10 @@
     else lines.push(status.heightCm === null ? "ความสูง: --" : `ความสูงตอนนี้ ${status.heightCm.toFixed(1)} ซม.`);
     if (status.message) lines.push(status.message);
     if (status.nextCaptureAt) lines.push("แคปอัตโนมัติครั้งถัดไป " + timeLabel(status.nextCaptureAt));
-    find("heightLive").textContent = lines.join(" · ");
+    const live = find("heightLive");
+    // มี message = วัดไม่ได้ (ไม่พบวัตถุ / ต่อกล้องไม่ได้ / ต้องถ่ายฉากเปล่า) ขึ้นแถบแดงให้เห็นว่าไม่ได้วัดอยู่
+    live.classList.toggle("warn", Boolean(status.message));
+    live.textContent = (status.message ? "⚠ " : "") + lines.join(" · ");
 
     const samples = cfg.samples.length;
     find("heightSamples").textContent = samples
@@ -341,7 +407,11 @@
     try {
       status = await call("status");
     } catch (error) {
-      find("heightLive").textContent = error.message;
+      // ต่อบริการวัดความสูงไม่ได้ (ยังไม่ได้เปิด start-height.cmd) ก็ถือว่าวัดไม่ได้เหมือนกัน
+      const live = find("heightLive");
+      live.classList.add("warn");
+      live.textContent = "⚠ " + error.message;
+      return; // ไม่วาดทับด้วย status เก่า ไม่งั้นข้อความเตือนหายทันทีที่วาดใหม่
     }
     renderStatus();
   }
@@ -420,6 +490,18 @@
   find("heightInterval").addEventListener("change", (event) =>
     save({ interval_min: Number(event.target.value) }, "ตั้งเวลาแคปอัตโนมัติแล้ว"),
   );
+  find("heightTargetCm").addEventListener("change", async (event) => {
+    const input = event.target;
+    if (!input.checkValidity()) {
+      input.reportValidity();
+      renderStatus();
+      return;
+    }
+    const cm = Number(input.value || 0);
+    targetToasted = false;
+    await save({ target_cm: cm }, cm ? `ตั้งเป้าหมาย ${cmText(cm)} ซม. แล้ว` : "ยกเลิกเป้าหมายแล้ว");
+    plot(); // เส้นเป้าหมายในกราฟ PLANT HEIGHT หน้า Analytics
+  });
   // ปุ่มเปิด/ปิดกล้องข้างหัวข้อ HEIGHT SETUP = สวิตช์ Camera เดียวกับหน้า Devices
   function renderCameraPower() {
     const button = find("heightCameraPower");

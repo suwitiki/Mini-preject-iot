@@ -120,6 +120,13 @@
   background: var(--page-tint);
   font-size: 13px;
 }
+/* วัดไม่ได้: ต้องเห็นชัดว่าตัวเลขความสูงตอนนี้ไม่ได้อัปเดต ไม่ใช่แถบข้อความธรรมดา */
+.height-live.warn {
+  background: #fdecea;
+  color: #b3261e;
+  font-weight: 600;
+  box-shadow: inset 4px 0 0 #b3261e;
+}
 .height-step {
   margin: 18px 0 6px;
   font-size: 13px;
@@ -164,6 +171,26 @@
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
+}
+/* เป้าหมายความสูง (ข้อ 5): แถบความคืบหน้า + ข้อความตอนถึงเป้า */
+.height-progress {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.height-progress > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+.height-hint.done {
+  color: #1b7f2f;
+  font-weight: 600;
 }
 .height-more {
   margin-top: 10px;

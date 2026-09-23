@@ -1,16 +1,30 @@
+import json
 import sys
+from pathlib import Path
 
 import pandas as pd
 import joblib
 
 from growth_db import fetch_growth
 
+# เป้าหมายความสูงใช้ค่าเดียวกับที่ตั้งในแผง HEIGHT SETUP ของเว็บ (vision/config.json)
+# ยังไม่ได้ตั้ง / อ่านไฟล์ไม่ได้ = 10 ซม. เหมือนเดิม (ตรงกับ TARGET_CM ใน vision/height_service.py)
+def target_height(default=10.0):
+    try:
+        cfg = json.loads((Path(__file__).resolve().parent.parent / "vision" / "config.json").read_text("utf-8"))
+        return float(cfg.get("target_cm") or 0) or default
+    except (OSError, ValueError):
+        return default
+
+
+TARGET_HEIGHT = target_height()
+
 # หน้าต่าง cmd ภาษาไทย (cp874) พิมพ์อีโมจิ 🟢🟡 ไม่ได้ และจะทำให้สคริปต์ล้ม
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 print("========================================")
 print(" SUNFLOWER AI GROWTH PREDICTION")
-print(" Target Height = 10 cm")
+print(f" Target Height = {TARGET_HEIGHT:g} cm")
 print("========================================")
 
 # --------------------------------
@@ -33,8 +47,6 @@ latest = fetch_growth()[-1]
 
 current_day = latest["day"]
 current_height = latest["height"]
-
-TARGET_HEIGHT = 10.0
 
 print("\n----------------------------------------")
 print(f"Recorded At    : {latest['recorded_at']:%Y-%m-%d %H:%M}")
