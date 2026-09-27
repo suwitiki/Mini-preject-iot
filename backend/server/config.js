@@ -12,5 +12,10 @@ export const config = {
     database: env.DB_NAME || "sunflower_iot",
   },
   // MJPEG stream from server/camera-service.js (npm run camera on the PC with the webcam).
+  // แจ้งเตือนไป Telegram (routes/notify.js) — ว่าง = ปิด
+  telegram: {
+    botToken: env.TELEGRAM_BOT_TOKEN || "",
+    chatId: env.TELEGRAM_CHAT_ID || "",
+  },
   cameraUrl: env.CAMERA_URL || `http://127.0.0.1:${Number(env.CAMERA_PORT) || 8090}/stream`,
 };

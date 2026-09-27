@@ -5,6 +5,7 @@ import { pool } from "./db.js";
 import { boardRouter } from "./routes/board.js";
 import { cameraRouter } from "./routes/camera.js";
 import { dashboardRouter } from "./routes/dashboard.js";
+import { notifyRouter } from "./routes/notify.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -38,7 +39,7 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-app.use("/api", boardRouter, dashboardRouter, cameraRouter);
+app.use("/api", boardRouter, dashboardRouter, cameraRouter, notifyRouter);
 app.use("/api", (req, res) => res.status(404).json({ error: "ไม่พบ API นี้" }));
 
 // Frontend: only these files are public. Server code and .env stay private.

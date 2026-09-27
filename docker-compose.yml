@@ -36,3 +36,5 @@ services:
       DB_USER: ${DB_USER:?ต้องตั้ง DB_USER ใน .env}
       DB_PASS: ${DB_PASS:?ต้องตั้ง DB_PASS ใน .env}
       DB_NAME: ${DB_NAME:?ต้องตั้ง DB_NAME ใน .env}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}

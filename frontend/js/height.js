@@ -358,7 +358,10 @@
     if (now >= target) {
       note.textContent = `🎉 ถึงเป้าหมายแล้ว ${cmText(now)} / ${cmText(target)} ซม.`;
       // เด้งบอกครั้งเดียวตอนถึงเป้า (ตกลงมาต่ำกว่าเป้าแล้วขึ้นใหม่จึงเด้งอีกครั้ง)
-      if (!targetToasted) toast(`ต้นไม้สูงถึงเป้าหมาย ${cmText(target)} ซม. แล้ว`);
+      if (!targetToasted) {
+        toast(`ต้นไม้สูงถึงเป้าหมาย ${cmText(target)} ซม. แล้ว`);
+        Api.post("notify", { type: "height-target", cm: target }).catch(() => {});
+      }
       targetToasted = true;
     } else {
       note.textContent =

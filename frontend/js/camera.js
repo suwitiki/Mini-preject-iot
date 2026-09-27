@@ -39,7 +39,10 @@
     }
     retryAt = Date.now() + 15000;
     update();
-    if (!warned) toast("ต่อ LIVE CAMERA ไม่ได้ — แสดงภาพตัวอย่างแทน");
+    if (!warned) {
+      toast("ต่อ LIVE CAMERA ไม่ได้ — แสดงภาพตัวอย่างแทน");
+      Api.post("notify", { type: "camera-offline" }).catch(() => {}); // ส่งต่อไป Telegram
+    }
     warned = true;
     setTimeout(update, 15000);
   });
@@ -119,6 +122,7 @@
   function showAlert(on) {
     if (on === !alert.hidden) return;
     if (on) {
+      Api.post("notify", { type: "plant-missing" }).catch(() => {}); // ส่งต่อไป Telegram (backend กันส่งซ้ำเอง)
       alert.hidden = false;
       requestAnimationFrame(() => alert.classList.add("show"));
     } else {
