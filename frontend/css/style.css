@@ -402,11 +402,19 @@ img {
 .site-footer {
   margin-top: auto;
   text-align: center;
-  padding: 18px;
-  min-height: 64px;
-  font-size: 16px;
-  border-top: 1px solid #ccc;
+  padding: 16px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
   background: var(--surface);
+}
+.site-footer p {
+  margin: 0;
+}
+.site-footer small {
+  font-size: 12px;
 }
 .toast {
   position: fixed;

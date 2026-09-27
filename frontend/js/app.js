@@ -195,7 +195,7 @@ async function refreshDashboard() {
 }
 
 // ---------- หน้า Login (ตรวจรหัสในเบราว์เซอร์ จำไว้ใน sessionStorage จนกว่าจะปิดแท็บ) ----------
-const LOGIN = { user: "suwiti", pass: "122333" };
+const LOGIN = { user: "Greenhouse", pass: "122333" };
 const connected = () => Boolean(loginUser);
 function showDashboard() {
   document.body.classList.remove("auth-mode");
