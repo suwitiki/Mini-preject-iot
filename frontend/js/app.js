@@ -288,7 +288,7 @@ function setPlantDay(day) {
 function setAiInsight(text) {
   $("#aiInsight").textContent = text || "ยังไม่มีข้อมูลจาก AI";
 }
-// ปุ่มสั่ง AI: train ใหม่จาก plant_growth ทุกรอบปลูก แล้วทำนาย 3 วันข้างหน้าจากความสูงล่าสุดของต้นรอบนี้
+// ปุ่มสั่ง AI: เรียนรู้การโตรายวันจากข้อมูลเก่าทุกรอบใน plant_growth แล้วทำนาย 3 วันข้างหน้าต่อจากความสูงล่าสุดของต้นรอบนี้
 // (vision/height_service.py GET /predict ต้องรัน start-height.cmd อยู่)
 async function runAiAnalysis() {
   if (Api.demo) {
@@ -313,15 +313,19 @@ async function runAiAnalysis() {
   setPlantDay(result.day);
   const lines = [
     "Day " + result.day + " · สูง " + cm(result.heightCm) + " (เป้าหมาย " + cm(result.targetCm) + ")",
-    "โตวันละ " + result.growthRate.toFixed(2) + " cm · ข้อมูลจาก " + result.heightSource,
+    "โตวันละ " + result.growthRate.toFixed(2) + " cm",
   ];
-  // height_service รุ่นเก่า (ยังไม่ได้เปิด start-height.cmd ใหม่) ไม่ส่งสองค่านี้มา
-  if (result.trainedRows != null && result.modelMaeCm != null)
+  // การโตรายวันที่ AI เรียนจากข้อมูลเก่าทุกรอบในฐานข้อมูล · คลาดเฉลี่ย null = ข้อมูลยังน้อยเกินจะทดสอบได้
+  if (result.predictions.length)
     lines.push(
-      "AI เรียนรู้จาก " + result.trainedRows + " ค่า (ทุกรอบปลูก) · คลาดเฉลี่ย ±" + result.modelMaeCm.toFixed(2) + " cm",
+      "AI คาดว่าโตวันละ ~" + result.avgGrowthCm.toFixed(2) + " cm · คลาดเฉลี่ย " +
+        (result.modelMaeCm != null ? "±" + result.modelMaeCm.toFixed(2) + " cm/วัน" : "ยังประเมินไม่ได้"),
     );
   if (result.ready) {
     lines.push("🟢 พร้อมเก็บเกี่ยว — ต้นสูงถึงเป้าหมายแล้ว");
+  } else if (result.aiNote) {
+    // ข้อมูลเก่าในฐานข้อมูลยังมีการโตรายวันไม่ถึง 3 ช่วง: AI ยังทำนายไม่ได้
+    lines.push("🟡 ยังไม่พร้อม · " + result.aiNote);
   } else {
     lines.push("AI ทำนาย:");
     result.predictions.forEach((p) =>
@@ -350,7 +354,7 @@ $("#aiRunButton").addEventListener("click", async () => {
 
 // ---------- รอบปลูก (การ์ด STATUS) ----------
 // ต้นที่กำลังปลูก = device_map.plant_id ในฐานข้อมูล · กด START = สร้างต้นใหม่ (Day 1 วันนี้) แล้วสลับไปใช้ต้นนั้น
-// ความสูงที่วัดหลังจากนั้นลงต้นใหม่ · ข้อมูลรอบก่อนยังอยู่ และ AI ใช้ train รวมกันทุกรอบ
+// ความสูงที่วัดหลังจากนั้นลงต้นใหม่ · ข้อมูลรอบก่อนยังอยู่ และ AI ใช้เรียนว่าต้นโตวันละเท่าไร
 const GROW_DAYS = 7;
 let activePlant = null;
 function renderGrowDay() {

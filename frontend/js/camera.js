@@ -122,7 +122,6 @@
   function showAlert(on) {
     if (on === !alert.hidden) return;
     if (on) {
-      Api.post("notify", { type: "plant-missing" }).catch(() => {}); // ส่งต่อไป Telegram (backend กันส่งซ้ำเอง)
       alert.hidden = false;
       requestAnimationFrame(() => alert.classList.add("show"));
     } else {

@@ -17,5 +17,7 @@ export const config = {
     botToken: env.TELEGRAM_BOT_TOKEN || "",
     chatId: env.TELEGRAM_CHAT_ID || "",
   },
+  // vision/height_service.py (plant-watch.js ถามว่ายังเห็นต้นพืชไหม)
+  visionUrl: env.VISION_URL || "http://127.0.0.1:8091",
   cameraUrl: env.CAMERA_URL || `http://127.0.0.1:${Number(env.CAMERA_PORT) || 8090}/stream`,
 };

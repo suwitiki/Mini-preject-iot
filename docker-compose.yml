@@ -38,3 +38,7 @@ services:
       DB_NAME: ${DB_NAME:?ต้องตั้ง DB_NAME ใน .env}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      # เฝ้าต้นพืช (server/plant-watch.js) ถาม height_service ที่รันบนเครื่องนี้
+      VISION_URL: http://host.docker.internal:8091
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

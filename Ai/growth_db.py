@@ -114,6 +114,48 @@ def fetch_growth(plant_id=None):
     return rows
 
 
+def age(row):
+    """Plant age in days including time of day: Day 1 at 06:00 = 1.25, at 18:00 = 1.75.
+
+    Day เป็นจำนวนเต็ม ค่าที่วัดเช้ากับเย็นของวันเดียวกัน (ต่างกันราว 0.6 ซม.) จะถูกมองเป็นอายุเท่ากัน
+    """
+    at = row["recorded_at"]
+    return row["day"] + (at.hour * 3600 + at.minute * 60 + at.second) / 86400
+
+
+def growth_points(rows):
+    """One training point per Day: mean age and mean height of that day's readings, oldest first.
+
+    วัดซ้ำหลายครั้งในวันเดียว (เช่นกดแคป 8 ครั้งติดกัน) ไม่ทำให้วันนั้นมีน้ำหนักมากกว่าวันอื่น
+    """
+    by_day = {}
+    for r in rows:
+        by_day.setdefault(r["day"], []).append(r)
+    return [
+        (sum(map(age, rs)) / len(rs), sum(r["height"] for r in rs) / len(rs))
+        for _, rs in sorted(by_day.items())
+    ]
+
+
+def growth_rates(rows):
+    """Daily growth of every planting round in `rows`: [(age in the middle of the period, cm/day)].
+
+    ใช้ความสูงเฉลี่ยรายวันของแต่ละรอบ (growth_points) เทียบวันต่อวันภายในรอบเดียวกัน · ช่วงที่ต้นเตี้ยลง
+    (cm/วัน ติดลบ) = วัดผิด เช่นวัดผิดต้น ไม่นำมาใช้ ข้อมูลในฐานข้อมูลยังอยู่ครบ
+    """
+    by_plant = {}
+    for r in rows:
+        by_plant.setdefault(r["plant_id"], []).append(r)
+    rates = []
+    for plant_rows in by_plant.values():
+        points = growth_points(plant_rows)
+        for (a1, h1), (a2, h2) in zip(points, points[1:]):
+            rate = (h2 - h1) / (a2 - a1)
+            if rate >= 0:
+                rates.append(((a1 + a2) / 2, rate))
+    return rates
+
+
 def fetch_all_growth():
     """Measurements of every plant / planting round, for training: [{"plant_id", "day", "height", "recorded_at"}].
 

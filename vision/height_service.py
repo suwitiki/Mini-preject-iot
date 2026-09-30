@@ -15,7 +15,7 @@ HTTP (port 8091):
                              + ส่งความสูงและ Day ลงตาราง plant_growth (Ai/growth_db.py)
   GET  /history?days=7       ประวัติความสูง
   GET  /captures/<วัน>/<ไฟล์>  ภาพที่แคปไว้
-  GET  /predict?day=3        AI: train ใหม่จากตาราง plant_growth ทุกรอบปลูก แล้วอ่านความสูงล่าสุดของต้นรอบนี้
+  GET  /predict?day=3        AI: เรียนรู้การโตรายวันจากข้อมูลเก่าทุกรอบใน plant_growth แล้วบวกต่อจากความสูงล่าสุดของต้นรอบนี้
                              (หรือของ Day ที่ระบุ) ทำนาย 3 วันข้างหน้า และบอกว่าถึงเป้าหมายหรือยัง
 
 Env: CAMERA_URL (http://127.0.0.1:8090/stream), VISION_HOST (0.0.0.0), VISION_PORT (8091)
@@ -783,38 +783,75 @@ def read_history(days):
         return [history_row(r) for r in csv.DictReader(f) if datetime.fromisoformat(r["timestamp"]) >= since]
 
 
-# ---------- AI ทำนายการเติบโต: train ใหม่จากตาราง plant_growth ทุกครั้งที่กดวิเคราะห์ ----------
+# ---------- AI ทำนายการเติบโต: train ใหม่จากข้อมูลเก่าในตาราง plant_growth ทุกครั้งที่กดวิเคราะห์ ----------
+# AI เรียนรู้ว่า "ต้นอายุเท่านี้ โตวันละกี่ ซม." จากทุกรอบปลูก (growth_db.growth_rates) แล้วบวกการโตรายวันนั้น
+# ต่อจากความสูงจริงของต้นรอบนี้ · ไม่เอาความสูงของแต่ละรอบมาเฉลี่ยรวมกัน (ต้นแต่ละรอบสูงไม่เท่ากัน)
 
-MIN_TRAIN_DAYS = 3  # polynomial ยกกำลัง 2 ต้องมีอย่างน้อย 3 วันที่ต่างกัน
+MIN_TRAIN_RATES = 3  # polynomial ยกกำลัง 2 ต้องมีการโตรายวันอย่างน้อย 3 ช่วง
 
 
-def train_model():
-    """Fit Day → height on every planting round in plant_growth (same model as Ai/train_poly.py).
+def fit_curve(rates):
+    """Degree-2 polynomial: age (Day + time of day) → growth cm/day, same model as Ai/train_poly.py."""
+    import pandas as pd
+    from sklearn.linear_model import LinearRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import PolynomialFeatures
 
-    Returns (model, row count, MAE in cm). Also saves it to MODEL_PATH so Ai/predict_poly.py uses the same model.
+    ages, growth = zip(*rates)
+    model = Pipeline([("poly", PolynomialFeatures(degree=2)), ("regression", LinearRegression())])
+    model.fit(pd.DataFrame({"Day": ages}), list(growth))
+    model.age_range_ = (min(ages), max(ages))  # เก็บใน .pkl ด้วย: predict_poly.py ใช้ช่วงเดียวกัน
+    return model
+
+
+def daily_growth(model, ages):
+    """Growth cm/day at `ages`.
+
+    อายุที่เลยช่วงข้อมูลที่เรียนมา ใช้อัตราการโตที่ขอบช่วงแทน: เส้นโค้งยกกำลัง 2 ที่ลากเกินข้อมูลจะพุ่งขึ้น/ดิ่งลงเร็วมาก
+    ต้นไม้ไม่เตี้ยลง: เส้นโค้งที่ลงต่ำกว่า 0 = โต 0
+    """
+    import pandas as pd
+
+    lo, hi = model.age_range_
+    ages = [min(max(a, lo), hi) for a in ages]
+    return [max(0.0, float(g)) for g in model.predict(pd.DataFrame({"Day": ages}))]
+
+
+def model_error(rates):
+    """Average error of the predicted growth, in cm/day, or None with only MIN_TRAIN_RATES periods.
+
+    ทดสอบทีละช่วง: train จากช่วงอื่นทั้งหมด แล้วทำนายช่วงนั้น เทียบกับที่โตจริง
+    (เทียบกับข้อมูลที่ใช้ train เองไม่ได้ เพราะ 3 ช่วงเส้นโค้งผ่านทุกจุดพอดี จะได้ ±0 ทั้งที่ทำนายยังคลาดอยู่)
+    """
+    if len(rates) <= MIN_TRAIN_RATES:
+        return None
+    errors = [
+        abs(daily_growth(fit_curve(rates[:i] + rates[i + 1:]), [age])[0] - growth)
+        for i, (age, growth) in enumerate(rates)
+    ]
+    return round(sum(errors) / len(errors), 2)
+
+
+def train_model(rows):
+    """Fit daily growth on every planting round in `rows` (see growth_db.growth_rates).
+
+    Returns (model, average error in cm/day or None), or None with fewer than MIN_TRAIN_RATES periods.
+    Also saves it to MODEL_PATH so Ai/predict_poly.py uses the same model.
     sklearn/pandas are imported here so measuring height still works without them.
     """
+    rates = growth_db().growth_rates(rows)
+    if len(rates) < MIN_TRAIN_RATES:
+        return None
     try:
         import joblib
-        import pandas as pd
-        from sklearn.linear_model import LinearRegression
-        from sklearn.metrics import mean_absolute_error
-        from sklearn.pipeline import Pipeline
-        from sklearn.preprocessing import PolynomialFeatures
+        model = fit_curve(rates)
     except ImportError:
         raise RuntimeError("ยังไม่ได้ติดตั้งไลบรารี AI — รัน pip install -r vision/requirements.txt")
-    rows = growth_db().fetch_all_growth()
-    if len({r["day"] for r in rows}) < MIN_TRAIN_DAYS:
-        raise RuntimeError(f"ข้อมูลความสูงยังไม่พอให้ AI เรียนรู้ — ต้องมีอย่างน้อย {MIN_TRAIN_DAYS} วัน")
-    data = pd.DataFrame({"Day": [r["day"] for r in rows], "Height_cm": [r["height"] for r in rows]})
-    model = Pipeline([("poly", PolynomialFeatures(degree=2)), ("regression", LinearRegression())])
-    model.fit(data[["Day"]], data["Height_cm"])
-    mae = mean_absolute_error(data["Height_cm"], model.predict(data[["Day"]]))
     try:
         joblib.dump(model, MODEL_PATH)
     except OSError as err:  # บันทึกไฟล์ไม่ได้ก็ยังทำนายได้
         print(f"บันทึก {MODEL_PATH} ไม่สำเร็จ: {err}")
-    return model, len(rows), round(float(mae), 2)
+    return model, model_error(rates)
 
 
 def growth_db():
@@ -848,35 +885,45 @@ def growth_row(day=None):
 
 
 def predict(day=None, target=None):
-    import pandas as pd
-
     row, rate = growth_row(day)  # ต้นรอบนี้
-    model, trained_rows, mae = train_model()  # ทุกรอบปลูก
     # เป้าหมายที่ตั้งในแผง HEIGHT SETUP (ข้อ 5) · ยังไม่ได้ตั้ง (0/None) = ใช้ค่าสำรอง TARGET_CM
     height, target = row["height"], float(target or 0) or TARGET_CM
-    start = row["recorded_at"].date()
-    days = list(range(row["day"] + 1, row["day"] + 1 + PREDICT_DAYS))
-    heights = model.predict(pd.DataFrame({"Day": days}))
-    predictions = [
-        {"day": d, "date": (start + timedelta(days=d - row["day"])).isoformat(), "heightCm": round(float(h), 2)}
-        for d, h in zip(days, heights)
-    ]
     ready = height >= target
-    reach = None if ready else next((p for p in predictions if p["heightCm"] >= target), None)
-    return {
+    result = {
         "day": row["day"],
         "date": row["recorded_at"].isoformat(),
         "heightCm": height,
         "growthRate": rate,
-        "heightSource": "plant_growth",
-        "trainedRows": trained_rows,
-        "modelMaeCm": mae,
         "targetCm": target,
         "ready": ready,
-        "predictions": predictions,
-        "reachDay": reach and reach["day"],
-        "daysRemaining": reach and reach["day"] - row["day"],
+        "predictions": [],
+        "reachDay": None,
+        "daysRemaining": None,
     }
+    db = growth_db()
+    # ข้อมูลเก่าทุกรอบในฐานข้อมูล + ต้นรอบนี้ถึง Day ที่ดูอยู่ (ดูวันเก่าย้อนหลัง ไม่เอาค่าหลังจากวันนั้นมาใช้)
+    current = db.plant()
+    history = [r for r in db.fetch_all_growth() if r["plant_id"] != current or r["day"] <= row["day"]]
+    trained = train_model(history)
+    if trained is None:
+        result["aiNote"] = f"ข้อมูลเก่าในฐานข้อมูลยังไม่พอให้ AI ทำนาย — ต้องมีการโตรายวันอย่างน้อย {MIN_TRAIN_RATES} ช่วง"
+        return result
+    model, result["modelMaeCm"] = trained
+    start = row["recorded_at"].date()
+    now = db.age(row)
+    # โตวันที่ n = อัตราการโตตอนกลางวันนั้น (อายุ now + n - 0.5) × 1 วัน บวกสะสมต่อจากความสูงจริงล่าสุด
+    growth = daily_growth(model, [now + n - 0.5 for n in range(1, PREDICT_DAYS + 1)])
+    result["avgGrowthCm"] = round(sum(growth) / len(growth), 2)
+    result["predictions"] = []
+    for n, g in enumerate(growth, 1):
+        height += g
+        result["predictions"].append(
+            {"day": row["day"] + n, "date": (start + timedelta(days=n)).isoformat(), "heightCm": round(height, 2)}
+        )
+    reach = None if ready else next((p for p in result["predictions"] if p["heightCm"] >= target), None)
+    result["reachDay"] = reach and reach["day"]
+    result["daysRemaining"] = reach and reach["day"] - row["day"]
+    return result
 
 
 # ---------- HTTP ----------
@@ -902,6 +949,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/stream":
             return self.stream()
         if url.path == "/status":
+            # ?watch=1 = backend/server/plant-watch.js เฝ้าต้นพืชตอนไม่มีใครเปิดเว็บ: อ่านกล้องต่อไปอีก 30 วินาที
+            if parse_qs(url.query).get("watch") == ["1"]:
+                vision.want(30)
             return self.send_json(200, vision.status())
         if url.path == "/history":
             try:

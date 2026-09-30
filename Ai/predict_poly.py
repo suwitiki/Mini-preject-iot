@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import joblib
 
-from growth_db import fetch_growth
+from growth_db import age, fetch_growth
 
 # เป้าหมายความสูงใช้ค่าเดียวกับที่ตั้งในแผง HEIGHT SETUP ของเว็บ (vision/config.json)
 # ยังไม่ได้ตั้ง / อ่านไฟล์ไม่ได้ = 10 ซม. เหมือนเดิม (ตรงกับ TARGET_CM ใน vision/height_service.py)
@@ -82,17 +82,24 @@ else:
 
     # --------------------------------
     # 4. ทำนาย 3 วันข้างหน้า
+    # โมเดล (train_poly.py) ให้ "โตวันละกี่ ซม." ตามอายุต้น (Day + เวลาที่วัด) จากข้อมูลเก่าทุกรอบ
+    # โตวันที่ n = อัตราตอนกลางวันนั้น บวกสะสมต่อจากความสูงที่วัดจริงล่าสุด · ต้นไม้ไม่เตี้ยลง
+    # อายุที่เลยช่วงข้อมูลใช้อัตราที่ขอบช่วง (ตรงกับ daily_growth() ใน vision/height_service.py)
     # --------------------------------
+
+    current_age = age(latest)
+    low, high = model.age_range_
+    predicted_height = current_height
 
     for days_ahead in range(1, 4):
 
         future_day = current_day + days_ahead
 
         X = pd.DataFrame({
-            "Day": [future_day]
+            "Day": [min(max(current_age + days_ahead - 0.5, low), high)]
         })
 
-        predicted_height = model.predict(X)[0]
+        predicted_height += max(0.0, model.predict(X)[0])
 
         predictions.append({
             "day": future_day,
