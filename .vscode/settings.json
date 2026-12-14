@@ -1,3 +1,4 @@
 {
-    "liveServer.settings.port": 5596
+    "liveServer.settings.port": 5596,
+    "python.terminal.useEnvFile": true
 }
