@@ -1,78 +1,104 @@
 # 🌻 Green House
 
-Smart Sunflower Sprout Monitoring System
+**Smart Sunflower Sprout Monitoring System**
 
-## 📌 About
+ระบบ IoT สำหรับติดตามสภาพแวดล้อมและช่วยควบคุมการปลูกต้นอ่อนทานตะวัน เชื่อมต่อ Arduino UNO Q กับเว็บแดชบอร์ด เพื่อดูข้อมูลเซนเซอร์ ควบคุมอุปกรณ์ และติดตามการเจริญเติบโตผ่านกล้อง
 
-ระบบ IoT สำหรับตรวจสอบและควบคุมการปลูกต้นอ่อนทานตะวัน
-โดยใช้ Arduino UNO Q เป็นบอร์ดประมวลผลหลักในระบบ
+## ความสามารถ
 
-## ✨ Features
+- ติดตามความชื้นในดิน อุณหภูมิ ความชื้นอากาศ และระดับแสง
+- ควบคุมปั๊มน้ำและไฟปลูก พร้อมรองรับการทำงานอัตโนมัติ
+- ดูภาพจากกล้องแบบสดและวัดความสูงโดยใช้ไม้บรรทัดเป็นมาตราส่วน
+- ดูข้อมูลและภาพที่บันทึกไว้ผ่านหน้า Analytics
+- รองรับการแจ้งเตือนผ่าน Telegram เมื่อตั้งค่าไว้
 
-- 🌱 Soil Moisture Monitoring
-- 🌡 Temperature Monitoring
-- 💧 Humidity Monitoring
-- 💡 Light Monitoring
-- 💦 Automatic Watering
-- 💡 Grow Light Control
-- 📷 Live Camera
-- 📊 Data Analysis
-- 🌐 Web Dashboard
+## ภาพรวมระบบ
 
-## 🏗 System Architecture
+Arduino อ่านค่าจากเซนเซอร์และควบคุมอุปกรณ์ โดยมี Python bridge เชื่อมบอร์ดกับฐานข้อมูลและเว็บแอปพลิเคชัน ส่วนเว็บใช้ Nginx ให้บริการหน้าเว็บและส่งคำขอไปยัง Node.js API รวมถึงบริการกล้องและวัดความสูงที่ทำงานบนเครื่องซึ่งเชื่อมต่ออุปกรณ์
 
-...
+## สิ่งที่ต้องเตรียม
 
-## 📁 Project Structure
+- Docker Desktop และ Docker Compose
+- ฐานข้อมูล MySQL ที่เข้าถึงได้ พร้อมข้อมูลเชื่อมต่อ
+- Node.js 22 ขึ้นไป และ FFmpeg สำหรับกล้องสด
+- Python 3 สำหรับ bridge และบริการวัดความสูง
+- Arduino UNO Q และอุปกรณ์ที่ต้องการเชื่อมต่อ
 
-...
+## เริ่มต้นใช้งาน
 
-## ▶️ เปิดใช้งาน
+คำสั่งต่อไปนี้ใช้ PowerShell บน Windows จากโฟลเดอร์โปรเจกต์
+
+1. สร้างไฟล์ตั้งค่าและระบุข้อมูลฐานข้อมูลใน `.env`:
+
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+   กำหนด `DB_HOST`, `DB_USER`, `DB_PASS` และ `DB_NAME` ให้ตรงกับฐานข้อมูลของคุณ และกำหนด `WEB_PORT` ได้ตามต้องการ ค่าเริ่มต้นคือ `8082` หากต้องการใช้ Telegram ให้ตั้งค่า `TELEGRAM_BOT_TOKEN` และ `TELEGRAM_CHAT_ID` ด้วย
+
+2. สร้างและเริ่มบริการเว็บ:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+3. เปิดเว็บที่ [http://localhost:8082](http://localhost:8082) หรือใช้พอร์ตที่กำหนดใน `.env`
+
+   ```powershell
+   docker compose logs -f
+   ```
+
+   ใช้คำสั่งข้างต้นเพื่อตรวจสอบ log และ `docker compose down` เพื่อหยุดบริการ
+
+> เก็บ `.env` และข้อมูลรับรองต่าง ๆ เป็นความลับ และอย่าอัปโหลดไฟล์ดังกล่าวขึ้น GitHub
+
+## เชื่อมต่อบอร์ดและกล้อง
+
+### Arduino bridge
+
+เชื่อมต่อบอร์ดผ่าน USB แล้วเปิด `start-bridge.cmd` และเปิดหน้าต่างทิ้งไว้ Bridge ใช้ ADB จากชุด Arduino UNO Q เพื่อติดต่อกับบอร์ด บันทึกข้อมูลเซนเซอร์ และส่งคำสั่งควบคุมจากเว็บ
+
+### กล้องสด
+
+ติดตั้ง FFmpeg และ Node.js 22 ขึ้นไป จากนั้นตรวจสอบชื่อกล้องและตั้งค่า `CAMERA_DEVICE` ใน `backend/.env`:
 
 ```powershell
-cd ../Garden-Dataset; docker compose up -d   # API + MySQL
-cd ../Green_House;    docker compose up -d   # เว็บที่ http://localhost:8082
-cd backend;           npm run camera         # LIVE CAMERA — เปิดหน้าต่างนี้ทิ้งไว้
+cd backend
+npm install
+npm run camera -- --list
+npm run camera
 ```
 
-LIVE CAMERA ดับเบิลคลิก `start-camera.cmd` แทนก็ได้ · ปิดหน้าต่างนั้น = ภาพบนเว็บกลับไปเป็นภาพตัวอย่าง
+หรือเปิด `start-camera.cmd` จากโฟลเดอร์โปรเจกต์ โดยเปิดหน้าต่างทิ้งไว้ขณะใช้งาน บริการกล้องทำงานบนเครื่องที่เชื่อมต่อกล้อง และเว็บเข้าถึงภาพผ่าน `/api/camera`
 
-กล้องเป็น USB ที่เสียบกับเครื่อง ซึ่ง Docker มองไม่เห็น จึงต้องรัน `npm run camera`
-บนเครื่องนั้นเอง แล้ว nginx จะ proxy ให้ที่ `/api/camera` (ดู `nginx/default.conf`)
+### วัดความสูง
 
-ต้องมี [Node.js](https://nodejs.org) 22+ และ ffmpeg (`winget install Gyan.FFmpeg`)
-ดูชื่อกล้องด้วย `npm run camera -- --list` แล้วตั้ง `CAMERA_DEVICE` ใน `backend/.env`
+เริ่มบริการกล้องก่อน แล้วเปิด `start-height.cmd` และเปิดหน้าต่างทิ้งไว้ จากหน้า **Home** เลือก **ตั้งค่าวัดความสูง** จากนั้น:
 
-### 📏 วัดความสูง (ไม้บรรทัดเป็นตัวเทียบ)
+1. ตั้งกล้องให้นิ่งและวางไม้บรรทัดในระนาบเดียวกับต้นอ่อน
+2. เลือกโหมดต้นอ่อน หรือโหมดกล่องที่ต้องถ่ายภาพฉากเปล่าก่อน
+3. ระบุระยะจริง เลือกสองจุดบนไม้บรรทัด และกำหนดเส้นฐานที่ผิวดินหรือโต๊ะ
+4. สั่งจับภาพและวัดทันที หรือตั้งเวลาจับภาพอัตโนมัติ
 
-เปิด `start-camera.cmd` ก่อน แล้วดับเบิลคลิก `start-height.cmd` (Python 3 + OpenCV — `vision/requirements.txt`)
-เปิดหน้าต่างทิ้งไว้ ภาพหน้า Home จะมีตัวเลขความสูงซ้อน
+ดูกราฟและภาพที่บันทึกได้ในหน้า **Analytics** ภาพเก็บใน `vision/captures/` และข้อมูลความสูงเก็บใน `vision/data/heights.csv`
 
-1. หน้า **Home** กดปุ่ม **📏 ตั้งค่าวัดความสูง** บนหัว LIVE CAMERA (คลิกจุดต่างๆ บนภาพ LIVE CAMERA) · กราฟและภาพที่แคปไว้อยู่หน้า **Analytics**
-2. ตั้งกล้องนิ่ง มองด้านข้าง วางไม้บรรทัดตั้งตรง **ห่างกล้องเท่ากับวัตถุ**
-3. โหมด **กล่อง**: เอาวัตถุออก → *ถ่ายฉากเปล่า* → วางวัตถุ (ห้ามขยับกล้องหลังจากนี้) · โหมด **ต้นอ่อน**: หาสีเขียว ไม่ต้องถ่ายฉากเปล่า
-4. ใส่ระยะจริง → *เลือก 2 จุดบนไม้บรรทัด* (เช่น ขีด 0 กับ 10 ซม.) → *คลิกเส้นฐาน* ที่ผิวโต๊ะ/ดิน
-5. *แคปภาพ + วัดตอนนี้* หรือตั้งแคปอัตโนมัติ
+## โครงสร้างโปรเจกต์
 
-ภาพเก็บที่ `vision/captures/<วันที่>/` (`HHMMSS.jpg` ภาพดิบ, `HHMMSS_measured.jpg` พร้อมเส้นวัด)
-ค่าความสูงเก็บที่ `vision/data/heights.csv` · nginx proxy ให้ที่ `/api/vision/`
+```text
+Green_House/
+├── Ai/          โมเดลและส่วนวิเคราะห์ข้อมูล
+├── arduino/     โค้ดและไลบรารีสำหรับ Arduino
+├── backend/     Node.js API และบริการกล้อง
+├── bridge/      ตัวเชื่อมต่อ Arduino กับระบบ
+├── frontend/    หน้าเว็บแดชบอร์ด
+├── nginx/       การตั้งค่าเว็บเซิร์ฟเวอร์และ proxy
+├── vision/      บริการประมวลผลภาพและวัดความสูง
+└── docker-compose.yml
+```
 
-## 🔧 Hardware
+## ฮาร์ดแวร์และเทคโนโลยี
 
-- Arduino UNO Q
-- Soil Moisture Sensor
-- SHT31 
-- Light Sensor
-- Relay Module
-- Water Pump
-- Grow Light
-- OLED Display
-- Webcam
+ระบบออกแบบสำหรับ Arduino UNO Q, เซนเซอร์ความชื้นดิน, SHT31, เซนเซอร์แสง, รีเลย์, ปั๊มน้ำ, ไฟปลูก, จอ OLED และเว็บแคม โดยใช้ HTML, CSS, JavaScript, Node.js, Python, C/C++, MySQL, Nginx และ Docker
 
-## 💻 Software
-
-- HTML
-- CSS
-- JavaScript
-- Python
-- C/C++
+ดูรายละเอียดเพิ่มเติมได้ใน [คู่มือการใช้งาน SUNFLOWER IoT](คู่มือการใช้งาน-SUNFLOWER-IoT.md) และ [คู่มือติดตั้งและเชื่อมต่อกล้อง](คู่มือติดตั้งและเชื่อมต่อกล้อง.md)
